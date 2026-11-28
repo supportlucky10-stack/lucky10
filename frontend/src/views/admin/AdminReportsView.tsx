@@ -274,6 +274,7 @@ export const AdminReportsView: React.FC = () => {
   // Tab 1 & Tab 2 Overlays
   const [selectedReportUser, setSelectedReportUser] = useState<UserAccount | null>(null);
   const [reportFilterSearch, setReportFilterSearch] = useState<string>('');
+  const [reportSlotFilter, setReportSlotFilter] = useState<'ALL' | '1 PM' | '3 PM' | '6 PM' | '8 PM'>('ALL');
   const [selectedPerformanceUser, setSelectedPerformanceUser] = useState<UserAccount | null>(null);
 
   // ── WINNING REPORT STATES ──────────────────────────────────────────────────
@@ -430,16 +431,21 @@ export const AdminReportsView: React.FC = () => {
   }, [selectedReportUser, placedTickets, fromDate, toDate, todayStr]);
 
   const filteredUserTickets = useMemo(() => {
-    if (!reportFilterSearch.trim()) return selectedUserTickets;
+    let list = selectedUserTickets;
+    if (reportSlotFilter !== 'ALL') {
+      const s = reportSlotFilter.toLowerCase();
+      list = list.filter((t) => (t.gameSlot || '').toLowerCase().includes(s));
+    }
+    if (!reportFilterSearch.trim()) return list;
     const q = reportFilterSearch.trim().toLowerCase();
-    return selectedUserTickets.filter((t) => {
+    return list.filter((t) => {
       const idMatch = t.id.toLowerCase().includes(q) || (t.ticketId && t.ticketId.toLowerCase().includes(q));
       const cMatch = t.customerName && t.customerName.toLowerCase().includes(q);
       const numMatch = t.items.some((it) => it.number && it.number.toLowerCase().includes(q));
       const slotMatch = t.gameSlot.toLowerCase().includes(q);
       return idMatch || cMatch || numMatch || slotMatch;
     });
-  }, [selectedUserTickets, reportFilterSearch]);
+  }, [selectedUserTickets, reportFilterSearch, reportSlotFilter]);
 
   const selectedUserPerf = useMemo(() => {
     if (!selectedPerformanceUser) return null;
@@ -969,7 +975,7 @@ export const AdminReportsView: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-neutral-900">
                       {userPerformanceList.map(({ user }) => (
-                        <tr key={user.id} onClick={() => setSelectedReportUser(user)} className="transition-colors cursor-pointer hover:bg-neutral-900/80 active:scale-[0.99]">
+                        <tr key={user.id} onClick={() => { setSelectedReportUser(user); setReportSlotFilter('ALL'); }} className="transition-colors cursor-pointer hover:bg-neutral-900/80 active:scale-[0.99]">
                           <td className="py-3 px-4"><div className="font-black text-white text-xs hover:text-gold transition-colors">{user.name}</div></td>
                         </tr>
                       ))}
@@ -1301,11 +1307,38 @@ export const AdminReportsView: React.FC = () => {
       {/* ================= DEDICATED USER SALES REPORT FULL-SCREEN OVERLAY ================= */}
       {selectedReportUser && (
         <div className="fixed inset-0 bg-black text-white z-50 flex flex-col justify-start overflow-y-auto animate-drop-in font-sans">
-          <HeaderBanner title="USER SALES REPORT" showBack={true} onBackClick={() => { setSelectedReportUser(null); setReportFilterSearch(''); }} />
+          <HeaderBanner title="USER SALES REPORT" showBack={true} onBackClick={() => { setSelectedReportUser(null); setReportFilterSearch(''); setReportSlotFilter('ALL'); }} />
           <div className="max-w-xl mx-auto w-full px-4 sm:px-6 py-6 space-y-4">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input type="text" placeholder="Search by Bill ID, Number, Customer, Slot..." value={reportFilterSearch} onChange={(e) => setReportFilterSearch(e.target.value)} className="w-full bg-neutral-950 border border-neutral-800 text-white text-xs pl-8 pr-3 py-2 rounded-xl focus:border-gold outline-none placeholder-neutral-500 font-sans" />
+            </div>
+
+            {/* Simple Round Game Slot Filter Buttons */}
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {[
+                { id: 'ALL', label: 'All' },
+                { id: '1 PM', label: '1 PM' },
+                { id: '3 PM', label: '3 PM' },
+                { id: '6 PM', label: '6 PM' },
+                { id: '8 PM', label: '8 PM' },
+              ].map((opt) => {
+                const isSelected = reportSlotFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setReportSlotFilter(opt.id as any)}
+                    className={`px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-gold text-black border-gold shadow-[0_0_12px_rgba(245,184,46,0.35)] scale-105'
+                        : 'bg-neutral-950 text-neutral-400 border-neutral-800 hover:text-white hover:border-neutral-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="space-y-3">
