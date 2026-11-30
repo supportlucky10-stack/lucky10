@@ -272,14 +272,6 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
         raise HTTPException(status_code=400, detail="Your bet slip is empty!")
 
     with _ticket_placement_lock:
-        # ── 0. SERVER MAINTENANCE CHECK ──
-        m_setting = db.query(MaintenanceSetting).filter(MaintenanceSetting.id == "default").first()
-        if m_setting and m_setting.is_enabled:
-            raise HTTPException(
-                status_code=503,
-                detail=m_setting.message or "Server is currently under maintenance. Please try again later."
-            )
-
         # ── 1. AUTHORITATIVE BILLING CUTOFF VALIDATION ──
         now_ist = get_ist_now()
         business_date = get_business_date(now_ist)
@@ -607,16 +599,13 @@ def get_customer_limits(db: Session = Depends(get_db)):
             "gameSlot": global_limit.game_slot if global_limit else "ALL",
         } if global_limit else None,
         "maintenance": {
-            "isEnabled": m_setting.is_enabled if m_setting else False,
-            "message": m_setting.message if m_setting else "Server is under maintenance. Please try again later.",
+            "isEnabled": False,
+            "message": "",
         },
         "taken3DigitNumbers": {},
     }
 
 @router.get("/maintenance")
 def get_customer_maintenance_status(db: Session = Depends(get_db)):
-    setting = db.query(MaintenanceSetting).filter(MaintenanceSetting.id == "default").first()
-    if not setting:
-        return {"isEnabled": False, "message": "Server is under maintenance. Please try again later."}
-    return {"isEnabled": setting.is_enabled, "message": setting.message}
+    return {"isEnabled": False, "message": "Server is running normally."}
 

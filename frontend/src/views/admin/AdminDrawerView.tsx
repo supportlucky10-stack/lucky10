@@ -6,7 +6,6 @@ import a1Icon from '../../assets/admin logo/a1.png';
 import a2Icon from '../../assets/admin logo/a2.png';
 import a3Icon from '../../assets/admin logo/a3.png';
 import a4Icon from '../../assets/admin logo/a4.png';
-import a5Icon from '../../assets/admin logo/a5.png';
 import a6Icon from '../../assets/admin logo/a6.png';
 
 export const AdminDrawerView: React.FC = () => {
@@ -18,7 +17,6 @@ export const AdminDrawerView: React.FC = () => {
     { label: 'Reports', icon: a3Icon, action: () => setCurrentView('ADMIN_REPORTS') },
     { label: 'Deleted Bills', icon: a6Icon, action: () => setCurrentView('ADMIN_DELETED_BILLS') },
     { label: 'Limit / Block', icon: a4Icon, action: () => setCurrentView('ADMIN_LIMIT_BLOCK') },
-    { label: 'Server Maintenance', icon: a5Icon, action: () => setCurrentView('ADMIN_SERVER_MAINTENANCE') },
   ];
 
   return (

@@ -865,10 +865,7 @@ def update_global_limit(req: GlobalLimitUpdate, admin_user: User = Depends(get_c
 
 @router.get("/maintenance")
 def get_admin_maintenance_status(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
-    setting = db.query(MaintenanceSetting).filter(MaintenanceSetting.id == "default").first()
-    if not setting:
-        return {"isEnabled": False, "message": "Server is under maintenance. Please try again later."}
-    return {"isEnabled": setting.is_enabled, "message": setting.message}
+    return {"isEnabled": False, "message": "Server is running normally."}
 
 @router.put("/maintenance")
 @router.post("/maintenance")
@@ -877,20 +874,19 @@ def update_admin_maintenance_status(req: MaintenanceSettingUpdate, admin_user: U
     if not setting:
         setting = MaintenanceSetting(
             id="default",
-            is_enabled=req.isEnabled,
-            message=req.message or "Server is under maintenance. Please try again later."
+            is_enabled=False,
+            message="Server is running normally."
         )
         db.add(setting)
     else:
-        setting.is_enabled = req.isEnabled
-        if req.message is not None:
-            setting.message = req.message
+        setting.is_enabled = False
+        setting.message = "Server is running normally."
     db.commit()
     db.refresh(setting)
     ws_manager.broadcast_sync({
         "type": "MAINTENANCE_UPDATED",
-        "maintenance": {"isEnabled": setting.is_enabled, "message": setting.message}
+        "maintenance": {"isEnabled": False, "message": "Server is running normally."}
     })
-    return {"isEnabled": setting.is_enabled, "message": setting.message}
+    return {"isEnabled": False, "message": "Server is running normally."}
 
 
