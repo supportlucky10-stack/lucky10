@@ -190,6 +190,26 @@ const clean3DigitVal = (val: string): string => {
 };
 
 /**
+ * Strips trailing prize payout amounts (e.g. ₹5,000, 75,000, #500, F500, ₹250, 7250, 2100, 750, 50)
+ * from a prize-section line while preserving the actual 3-digit winning number.
+ */
+function stripTrailingPayout(line: string): string {
+  // Always strip explicit 4-5 digit payouts or currency-prefixed payouts (₹, #, $, Rs, F before 500)
+  let cleaned = line
+    .replace(/(?:[\u20B9$#]|Rs\.?|INR)\s*[\d,]+\s*$/i, '')
+    .replace(/\b[Ff]\s*(?:500|250|100|50)\s*$/, '')
+    .replace(/\b(?:25,?000|75,?000|5,?000|2,?250|7,?250|2,?100|7,?100)\s*$/i, '')
+    .trim();
+
+  // If the line still has 2+ numbers (e.g. "Sth 930 250" or "Sth 733 750"), strip trailing known payout values
+  const nums = cleaned.match(/\b[0-9oOgqQ]{3}\b/g) || [];
+  if (nums.length >= 2) {
+    cleaned = cleaned.replace(/\s+(?:500|250|750|100|50|30)\s*$/i, '').trim();
+  }
+  return cleaned;
+}
+
+/**
  * Parses raw OCR text into structured 1st, 2nd, 3rd, 4th, 5th prizes and 30 compliments.
  */
 export function parseLotteryResultText(text: string): ParsedLotteryResult {
@@ -229,18 +249,26 @@ export function parseLotteryResultText(text: string): ParsedLotteryResult {
     const isDateOrYear = /\b(?:202[0-9]|19\d\d)\b/.test(line) || /[-\/]\d{2,4}\b/.test(line);
     const isHeaderNoise = /\b(?:DRAW\s*TIME|LIVE\s*RESULT|CHANGE\s*DATE|JOIN\s*TELEGRAM|RESULT\s*BY|HAPPY\s*DIWALI|DEAR|KERALA|SUNDAY|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SHARE|SEARCH|RESULTS)\b/i.test(line);
 
-    if ((isDateOrYear || isHeaderNoise) && !/(?:1st|first|2nd|second|3rd|third|4th|fourth|ath|5th|fifth|sth)/i.test(line)) {
+    if ((isDateOrYear || isHeaderNoise) && !/(?:1st|first|2nd|second|3rd|third|ard|4th|fourth|ath|5th|fifth|sth)/i.test(line)) {
       continue;
     }
 
-    // Extract all 3-digit candidate numbers in the line
-    const nums = line.match(/\b[0-9oOgqQ]{3}\b/g) || [];
+    // Before compliments begin, strip trailing payout amounts so lines like "206 815 #500" or "ard 814 #250"
+    // don't falsely look like 3-column compliment rows or pick the payout as the winning number.
+    const cleanLine = inCompliments ? line : stripTrailingPayout(line);
+    const nums = cleanLine.match(/\b[0-9oOgqQ]{3}\b/g) || [];
 
-    // If line has 3 numbers (3 columns), it is definitely a compliments row!
+    // Check if this line is a genuine 3-column compliments row (3 numbers, and in ascending column order if we haven't seen COMPLIMENTS header)
     if (nums.length === 3) {
-      inCompliments = true;
-      complimentRows.push(nums.map(clean3DigitVal));
-      continue;
+      const cleaned3 = nums.map(clean3DigitVal);
+      const isSortedCols =
+        parseInt(cleaned3[0], 10) <= parseInt(cleaned3[1], 10) &&
+        parseInt(cleaned3[1], 10) <= parseInt(cleaned3[2], 10);
+      if (inCompliments || isSortedCols) {
+        inCompliments = true;
+        complimentRows.push(cleaned3);
+        continue;
+      }
     }
 
     if (inCompliments) {
@@ -254,14 +282,14 @@ export function parseLotteryResultText(text: string): ParsedLotteryResult {
     // Match labeled rows anywhere in the line with common OCR variations:
     // 1st: "1st", "FIRST", "1 :", "1 -", "1 ", "ts", "ist"
     // 2nd: "2nd", "SECOND", "2 :", "2 -", "2 ", "znd"
-    // 3rd: "3rd", "THIRD", "3 :", "3 -", "3 ", "3rc"
+    // 3rd: "3rd", "THIRD", "3 :", "3 -", "3 ", "3rc", "ard"
     // 4th: "4th", "FOURTH", "4 :", "4 -", "4 ", "ath", "4tn", "4t", "4rh", "4ih"
     // 5th: "5th", "FIFTH", "5 :", "5 -", "5 ", "sth", "5tn", "5t", "sin", "5rh"
-    const m1 = line.match(/(?:^|[^\w])(?:1st|first|1\s*[:\-\.]|1\s+|ts|ist)\b.*?([0-9oOgqQ]{3})\b/i);
-    const m2 = line.match(/(?:^|[^\w])(?:2nd|second|2\s*[:\-\.]|2\s+|znd)\b.*?([0-9oOgqQ]{3})\b/i);
-    const m3 = line.match(/(?:^|[^\w])(?:3rd|third|3\s*[:\-\.]|3\s+|3rc)\b.*?([0-9oOgqQ]{3})\b/i);
-    const m4 = line.match(/(?:^|[^\w])(?:4th|fourth|4\s*[:\-\.]|4\s+|ath|4tn|4t|4rh|4ih)\b.*?([0-9oOgqQ]{3})\b/i);
-    const m5 = line.match(/(?:^|[^\w])(?:5th|fifth|5\s*[:\-\.]|5\s+|sth|5tn|5t|sin|5rh)\b.*?([0-9oOgqQ]{3})\b/i);
+    const m1 = cleanLine.match(/(?:^|[^\w])(?:1st|first|1\s*[:\-\.]|1\s+|ts|ist)\b.*?([0-9oOgqQ]{3})\b/i);
+    const m2 = cleanLine.match(/(?:^|[^\w])(?:2nd|second|2\s*[:\-\.]|2\s+|znd)\b.*?([0-9oOgqQ]{3})\b/i);
+    const m3 = cleanLine.match(/(?:^|[^\w])(?:3rd|third|3\s*[:\-\.]|3\s+|3rc|ard)\b.*?([0-9oOgqQ]{3})\b/i);
+    const m4 = cleanLine.match(/(?:^|[^\w])(?:4th|fourth|4\s*[:\-\.]|4\s+|ath|4tn|4t|4rh|4ih)\b.*?([0-9oOgqQ]{3})\b/i);
+    const m5 = cleanLine.match(/(?:^|[^\w])(?:5th|fifth|5\s*[:\-\.]|5\s+|sth|5tn|5t|sin|5rh)\b.*?([0-9oOgqQ]{3})\b/i);
 
     let matched = false;
     if (m1 && !prize1) { prize1 = clean3DigitVal(m1[1]); matched = true; }
@@ -272,7 +300,7 @@ export function parseLotteryResultText(text: string): ParsedLotteryResult {
 
     if (nums.length > 0) {
       prizeCandidateRows.push({
-        line,
+        line: cleanLine,
         num: clean3DigitVal(nums[nums.length - 1]),
         matched,
       });
