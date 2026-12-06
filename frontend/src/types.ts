@@ -19,7 +19,19 @@ export type ViewType =
   | 'ADMIN_ISSUES'
   | 'ADMIN_LIMIT_BLOCK'
   | 'ADMIN_SERVER_MAINTENANCE'
-  | 'ADMIN_DELETED_BILLS';
+  | 'ADMIN_DELETED_BILLS'
+  | 'ADMIN_LOGIN_LOGS';
+
+export interface LoginLogItem {
+  id: string;
+  username: string;
+  role: string;
+  status: 'SUCCESS' | 'FAILED' | 'DEACTIVATED' | string;
+  ipAddress: string;
+  deviceInfo: string;
+  userAgent: string;
+  createdAt: string;
+}
 
 export type GameSlot = '1 PM Game' | '3 PM Game' | '6 PM Game' | '8 PM Game';
 

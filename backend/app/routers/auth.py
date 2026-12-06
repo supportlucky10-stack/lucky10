@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.core.database import get_db
+from app.core.database import get_db, SessionLocal
 from app.core.security import (
     get_password_hash,
     verify_password,
@@ -14,6 +14,7 @@ from app.core.security import (
     check_rate_limit,
 )
 from app.models.user import User, UserRole
+from app.models.login_log import LoginLog
 from app.schemas.auth import LoginRequest, RegisterRequest, Token
 from app.schemas.user import UserAccountResponse
 
@@ -83,6 +84,87 @@ def register_customer(req: RegisterRequest, request: Request, db: Session = Depe
     access_token = create_access_token(data={"sub": new_user.id, "role": "CUSTOMER"})
     return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
 
+def _extract_client_ip(request: Request) -> str:
+    try:
+        fwd = request.headers.get("x-forwarded-for") or request.headers.get("X-Forwarded-For")
+        if fwd:
+            return fwd.split(",")[0].strip()
+        real_ip = request.headers.get("x-real-ip") or request.headers.get("X-Real-IP")
+        if real_ip:
+            return real_ip.strip()
+        if request.client and request.client.host:
+            return request.client.host
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _parse_device_info(user_agent: str) -> str:
+    ua = (user_agent or "").lower()
+    if not ua:
+        return "Unknown Device"
+
+    if "iphone" in ua:
+        os_name = "iPhone"
+    elif "ipad" in ua:
+        os_name = "iPad"
+    elif "android" in ua:
+        os_name = "Android Phone"
+    elif "windows" in ua:
+        os_name = "Windows PC"
+    elif "mac os" in ua or "macintosh" in ua:
+        os_name = "Mac"
+    elif "linux" in ua:
+        os_name = "Linux"
+    else:
+        os_name = "Other Device"
+
+    if "edg" in ua:
+        browser = "Edge"
+    elif "chrome" in ua and "chromium" not in ua:
+        browser = "Chrome"
+    elif "safari" in ua and "chrome" not in ua:
+        browser = "Safari"
+    elif "firefox" in ua:
+        browser = "Firefox"
+    else:
+        browser = "Browser"
+
+    return f"{os_name} • {browser}"
+
+
+def _record_admin_login(request: Request, username: str, status_label: str):
+    log_db = None
+    try:
+        ua = request.headers.get("user-agent") or request.headers.get("User-Agent") or ""
+        ip = _extract_client_ip(request)
+        log_db = SessionLocal()
+        entry = LoginLog(
+            id=f"log_{uuid.uuid4().hex[:16]}",
+            username=username or "unknown",
+            role="ADMIN",
+            status=status_label,
+            ip_address=ip,
+            device_info=_parse_device_info(ua),
+            user_agent=ua[:500],
+            created_at=datetime.now(timezone.utc),
+        )
+        log_db.add(entry)
+        log_db.commit()
+    except Exception:
+        try:
+            if log_db:
+                log_db.rollback()
+        except Exception:
+            pass
+    finally:
+        try:
+            if log_db:
+                log_db.close()
+        except Exception:
+            pass
+
+
 @router.post("/customer/login")
 def login_customer(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
     check_rate_limit(request)
@@ -113,6 +195,8 @@ def login_customer(req: LoginRequest, request: Request, db: Session = Depends(ge
         raise HTTPException(status_code=403, detail="Your account is deactivated. Please contact administrator.")
 
     user_dict = format_user_response(user)
+    if user_dict.get("role") == "ADMIN":
+        _record_admin_login(request, user.username or input_str, "SUCCESS")
     access_token = create_access_token(data={"sub": user.id, "role": user.role.value if hasattr(user.role, 'value') else str(user.role)})
     return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
 
@@ -136,11 +220,14 @@ def login_admin(req: LoginRequest, request: Request, db: Session = Depends(get_d
                 db.commit()
 
     if not user or not valid_password:
+        _record_admin_login(request, u_input, "FAILED")
         raise HTTPException(status_code=401, detail="Invalid admin credentials")
 
     if hasattr(user, 'is_active') and user.is_active is False:
+        _record_admin_login(request, user.username or u_input, "DEACTIVATED")
         raise HTTPException(status_code=403, detail="Your admin account is deactivated. Please contact administrator.")
 
+    _record_admin_login(request, user.username or u_input, "SUCCESS")
     user_dict = format_user_response(user)
     access_token = create_access_token(data={"sub": user.id, "role": "ADMIN"})
     return {"access_token": access_token, "token_type": "bearer", "user": user_dict}

@@ -12,6 +12,7 @@ from app.models.game_result import GameResult
 from app.models.ticket import Ticket, BetItem, DeletedTicket
 from app.models.issue import IssueTicket
 from app.models.limit_rule import AgencyNumberLimit, BlockedNumberRule, GlobalLimitRule, MaintenanceSetting
+from app.models.login_log import LoginLog
 from app.schemas.result import GameResultPublishSchema
 from app.schemas.user import UserCreateSchema
 from app.schemas.limit_rule import AgencyLimitCreate, BlockedNumberCreate, GlobalLimitUpdate, MaintenanceSettingUpdate
@@ -867,6 +868,29 @@ def update_global_limit(req: GlobalLimitUpdate, admin_user: User = Depends(get_c
 def get_admin_maintenance_status(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     return {"isEnabled": False, "message": "Server is running normally."}
 
+
+@router.get("/login-logs")
+def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    logs = db.query(LoginLog).order_by(LoginLog.created_at.desc()).limit(100).all()
+    items = []
+    for log in logs:
+        dt = log.created_at
+        if dt and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt_ist = dt.astimezone(IST_TZ) if dt else None
+        items.append({
+            "id": log.id,
+            "username": log.username,
+            "role": log.role,
+            "status": log.status,
+            "ipAddress": log.ip_address or "unknown",
+            "deviceInfo": log.device_info or "Unknown Device",
+            "userAgent": log.user_agent or "",
+            "createdAt": dt_ist.strftime("%d/%m/%Y %I:%M:%S %p") if dt_ist else "",
+        })
+    return items
+
+
 @router.put("/maintenance")
 @router.post("/maintenance")
 def update_admin_maintenance_status(req: MaintenanceSettingUpdate, admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
@@ -888,5 +912,28 @@ def update_admin_maintenance_status(req: MaintenanceSettingUpdate, admin_user: U
         "maintenance": {"isEnabled": False, "message": "Server is running normally."}
     })
     return {"isEnabled": False, "message": "Server is running normally."}
+
+
+@router.get("/login-logs")
+def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    logs = db.query(LoginLog).order_by(LoginLog.created_at.desc()).limit(100).all()
+    items = []
+    for log in logs:
+        dt = log.created_at
+        if dt and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt_ist = dt.astimezone(IST_TZ) if dt else None
+        items.append({
+            "id": log.id,
+            "username": log.username,
+            "role": log.role,
+            "status": log.status,
+            "ipAddress": log.ip_address or "unknown",
+            "deviceInfo": log.device_info or "Unknown Device",
+            "userAgent": log.user_agent or "",
+            "createdAt": dt_ist.strftime("%d/%m/%Y %I:%M:%S %p") if dt_ist else "",
+        })
+    return items
+
 
 

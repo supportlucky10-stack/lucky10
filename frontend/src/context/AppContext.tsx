@@ -159,6 +159,12 @@ const areUsersEqual = (a: UserAccount[], b: UserAccount[]): boolean => {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const isMasterLogsUrlRef = useRef<boolean>(
+    typeof window !== 'undefined' &&
+      (window.location.pathname.toLowerCase().includes('/master-logs') ||
+        window.location.search.toLowerCase().includes('view=master-logs'))
+  );
+
   const initialRouteView = (): ViewType => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname.toLowerCase();
@@ -315,7 +321,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               (window.location.pathname.toLowerCase().includes('/master') ||
                 window.location.search.toLowerCase().includes('view=master'));
             if (isAdm) {
-              if (isExplicitAdminUrl || currentView === 'ADMIN_SIGN_IN') {
+              if (isMasterLogsUrlRef.current) {
+                setCurrentViewInternal('ADMIN_LOGIN_LOGS');
+              } else if (isExplicitAdminUrl || currentView === 'ADMIN_SIGN_IN') {
                 setCurrentViewInternal('ADMIN_DRAWER');
               }
             } else {
@@ -796,7 +804,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Synchronize initial browser history entry with currentView
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const url = currentView.startsWith('ADMIN_') ? '/master' : '/';
+      const url =
+        currentView === 'ADMIN_LOGIN_LOGS' || (isMasterLogsUrlRef.current && currentView === 'ADMIN_SIGN_IN')
+          ? '/master-logs'
+          : currentView.startsWith('ADMIN_')
+          ? '/master'
+          : '/';
       if (!window.history.state || window.history.state.view !== currentView) {
         window.history.replaceState({ view: currentView }, '', url);
       }
@@ -840,7 +853,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setCurrentView = (view: ViewType, options?: { replace?: boolean }) => {
     if (view === currentView) return;
 
-    const url = view.startsWith('ADMIN_') ? '/master' : '/';
+    const url = view === 'ADMIN_LOGIN_LOGS' ? '/master-logs' : view.startsWith('ADMIN_') ? '/master' : '/';
 
     if (typeof window !== 'undefined') {
       if (options?.replace) {
@@ -920,7 +933,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(res.user);
           setIsAdminLoggedIn(true);
           addToast('Admin authenticated successfully', 'success');
-          setCurrentView('ADMIN_DRAWER', { replace: true });
+          setCurrentView(isMasterLogsUrlRef.current ? 'ADMIN_LOGIN_LOGS' : 'ADMIN_DRAWER', { replace: true });
           return { success: true };
         }
 
@@ -962,7 +975,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(res.user);
         setIsAdminLoggedIn(true);
         addToast('Admin authenticated successfully', 'success');
-        setCurrentView('ADMIN_DRAWER', { replace: true });
+        setCurrentView(isMasterLogsUrlRef.current ? 'ADMIN_LOGIN_LOGS' : 'ADMIN_DRAWER', { replace: true });
         return true;
       }
       addToast('Invalid admin credentials', 'error');

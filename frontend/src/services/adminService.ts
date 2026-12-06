@@ -1,5 +1,5 @@
 import { apiRequest } from './api';
-import type { UserAccount, GameResult, GameSlot, PlacedTicket, DeletedTicket } from '../types';
+import type { UserAccount, GameResult, GameSlot, PlacedTicket, DeletedTicket, LoginLogItem } from '../types';
 
 export const adminService = {
   async getAllUsers(): Promise<UserAccount[]> {
@@ -151,6 +151,10 @@ export const adminService = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+  },
+
+  async getLoginLogs(): Promise<LoginLogItem[]> {
+    return await apiRequest<LoginLogItem[]>('/api/admin/login-logs', { method: 'GET' });
   },
 };
 

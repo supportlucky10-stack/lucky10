@@ -26,6 +26,7 @@ import { AdminReportsView } from './views/admin/AdminReportsView';
 import { AdminIssuesView } from './views/admin/AdminIssuesView';
 import { AdminLimitBlockView } from './views/admin/AdminLimitBlockView';
 import { AdminServerMaintenanceView } from './views/admin/AdminServerMaintenanceView';
+import { AdminLoginLogsView } from './views/admin/AdminLoginLogsView';
 
 import { CheckCircle, AlertCircle, Info, X, Clock } from 'lucide-react';
 
@@ -168,6 +169,8 @@ const ViewRouter: React.FC = () => {
         return <AdminLimitBlockView />;
       case 'ADMIN_SERVER_MAINTENANCE':
         return <AdminServerMaintenanceView />;
+      case 'ADMIN_LOGIN_LOGS':
+        return <AdminLoginLogsView />;
       default:
         return <UserSignInView />;
     }
