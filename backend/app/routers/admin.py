@@ -872,13 +872,13 @@ def get_admin_maintenance_status(admin_user: User = Depends(get_current_admin), 
 @router.get("/login-logs")
 def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     logs = db.query(LoginLog).order_by(LoginLog.created_at.desc()).limit(100).all()
-    items = []
+    log_items = []
     for log in logs:
         dt = log.created_at
         if dt and dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         dt_ist = dt.astimezone(IST_TZ) if dt else None
-        items.append({
+        log_items.append({
             "id": log.id,
             "username": log.username,
             "role": log.role,
@@ -888,7 +888,39 @@ def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Sess
             "userAgent": log.user_agent or "",
             "createdAt": dt_ist.strftime("%d/%m/%Y %I:%M:%S %p") if dt_ist else "",
         })
-    return items
+
+    all_users = db.query(User).order_by(User.role.asc(), User.name.asc()).all()
+    user_map = {str(u.id): u for u in all_users}
+
+    online_users = []
+    for uid, conns in list(ws_manager.user_connections.items()):
+        if not conns:
+            continue
+        u = user_map.get(str(uid))
+        online_users.append({
+            "id": str(uid),
+            "name": u.name if u else str(uid),
+            "username": u.username if u else str(uid),
+            "role": (u.role.value if hasattr(u.role, "value") else str(u.role)) if u else "UNKNOWN",
+            "deviceCount": len(conns),
+        })
+
+    accounts = [
+        {
+            "id": u.id,
+            "name": u.name,
+            "username": u.username,
+            "role": u.role.value if hasattr(u.role, "value") else str(u.role),
+            "isActive": u.is_active if hasattr(u, "is_active") and u.is_active is not None else True,
+        }
+        for u in all_users
+    ]
+
+    return {
+        "logs": log_items,
+        "onlineUsers": online_users,
+        "accounts": accounts,
+    }
 
 
 @router.put("/maintenance")
@@ -917,13 +949,13 @@ def update_admin_maintenance_status(req: MaintenanceSettingUpdate, admin_user: U
 @router.get("/login-logs")
 def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     logs = db.query(LoginLog).order_by(LoginLog.created_at.desc()).limit(100).all()
-    items = []
+    log_items = []
     for log in logs:
         dt = log.created_at
         if dt and dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         dt_ist = dt.astimezone(IST_TZ) if dt else None
-        items.append({
+        log_items.append({
             "id": log.id,
             "username": log.username,
             "role": log.role,
@@ -933,7 +965,39 @@ def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Sess
             "userAgent": log.user_agent or "",
             "createdAt": dt_ist.strftime("%d/%m/%Y %I:%M:%S %p") if dt_ist else "",
         })
-    return items
+
+    all_users = db.query(User).order_by(User.role.asc(), User.name.asc()).all()
+    user_map = {str(u.id): u for u in all_users}
+
+    online_users = []
+    for uid, conns in list(ws_manager.user_connections.items()):
+        if not conns:
+            continue
+        u = user_map.get(str(uid))
+        online_users.append({
+            "id": str(uid),
+            "name": u.name if u else str(uid),
+            "username": u.username if u else str(uid),
+            "role": (u.role.value if hasattr(u.role, "value") else str(u.role)) if u else "UNKNOWN",
+            "deviceCount": len(conns),
+        })
+
+    accounts = [
+        {
+            "id": u.id,
+            "name": u.name,
+            "username": u.username,
+            "role": u.role.value if hasattr(u.role, "value") else str(u.role),
+            "isActive": u.is_active if hasattr(u, "is_active") and u.is_active is not None else True,
+        }
+        for u in all_users
+    ]
+
+    return {
+        "logs": log_items,
+        "onlineUsers": online_users,
+        "accounts": accounts,
+    }
 
 
 

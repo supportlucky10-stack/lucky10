@@ -7,6 +7,22 @@ export interface AuthResponse {
   user: UserAccount;
 }
 
+async function getClientDeviceModel(): Promise<string> {
+  try {
+    const uaData = (navigator as any)?.userAgentData;
+    if (uaData && typeof uaData.getHighEntropyValues === 'function') {
+      const info = await Promise.race([
+        uaData.getHighEntropyValues(['model', 'platformVersion']),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 250)),
+      ]);
+      if (info?.model) {
+        return String(info.model).trim();
+      }
+    }
+  } catch {}
+  return '';
+}
+
 export const authService = {
   async registerCustomer(name: string, email: string, password?: string): Promise<AuthResponse> {
     const data = await apiRequest<AuthResponse>('/api/auth/customer/register', {
@@ -18,8 +34,10 @@ export const authService = {
   },
 
   async loginCustomer(username: string, password?: string): Promise<AuthResponse> {
+    const deviceModel = await getClientDeviceModel();
     const data = await apiRequest<AuthResponse>('/api/auth/customer/login', {
       method: 'POST',
+      headers: deviceModel ? { 'X-Device-Model': deviceModel } : undefined,
       body: JSON.stringify({ username, password }),
     });
     setAuthToken(data.access_token);
@@ -27,8 +45,10 @@ export const authService = {
   },
 
   async loginAdmin(username: string, password?: string): Promise<AuthResponse> {
+    const deviceModel = await getClientDeviceModel();
     const data = await apiRequest<AuthResponse>('/api/auth/admin/login', {
       method: 'POST',
+      headers: deviceModel ? { 'X-Device-Model': deviceModel } : undefined,
       body: JSON.stringify({ username, password }),
     });
     setAuthToken(data.access_token);

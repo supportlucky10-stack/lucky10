@@ -33,6 +33,28 @@ export interface LoginLogItem {
   createdAt: string;
 }
 
+export interface OnlineUserItem {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  deviceCount: number;
+}
+
+export interface AccountStatusItem {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  isActive: boolean;
+}
+
+export interface MasterLogsResponse {
+  logs: LoginLogItem[];
+  onlineUsers: OnlineUserItem[];
+  accounts: AccountStatusItem[];
+}
+
 export type GameSlot = '1 PM Game' | '3 PM Game' | '6 PM Game' | '8 PM Game';
 
 export interface AgencyNumberLimit {

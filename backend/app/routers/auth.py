@@ -99,15 +99,53 @@ def _extract_client_ip(request: Request) -> str:
     return "unknown"
 
 
-def _parse_device_info(user_agent: str) -> str:
+def _identify_brand_from_model(model: str) -> str:
+    m = (model or "").strip()
+    if not m or m.upper() == "K":
+        return ""
+    up = m.upper()
+    if up.startswith(("SM-", "SAMSUNG", "GT-", "SCH-")):
+        return f"Samsung ({m})"
+    if up.startswith(("RMX", "REALME")):
+        return f"Realme ({m})"
+    if up.startswith(("CPH", "OPPO")):
+        return f"Oppo / OnePlus ({m})"
+    if up.startswith(("ONEPLUS", "LE2", "NE2", "KB2", "DN2", "GM1")):
+        return f"OnePlus ({m})"
+    if up.startswith(("V2", "V1", "VIVO", "I2")):
+        return f"Vivo / iQOO ({m})"
+    if any(k in up for k in ("REDMI", "POCO", "XIAOMI", "MI ")) or (len(m) >= 7 and m[:2] in ("22", "23", "24", "25") and up.endswith(("G", "I", "C"))):
+        return f"Xiaomi / Redmi ({m})"
+    if "PIXEL" in up:
+        return f"Google {m}"
+    if "MOTO" in up:
+        return f"Motorola ({m})"
+    if "NOTHING" in up or up.startswith(("A06", "A14")):
+        return f"Nothing ({m})"
+    return m
+
+
+def _parse_device_info(user_agent: str, client_model: str = "") -> str:
     ua = (user_agent or "").lower()
-    if not ua:
+    if not ua and not client_model:
         return "Unknown Device"
 
-    if "iphone" in ua:
-        os_name = "iPhone"
+    brand_label = _identify_brand_from_model(client_model)
+    if not brand_label and "android" in ua:
+        # Try extracting Android model token from older/non-reduced User-Agent strings
+        import re
+        match = re.search(r"android[^;]*;\s*([^;)]+)\)", user_agent or "", re.IGNORECASE)
+        if match:
+            candidate = match.group(1).strip()
+            if candidate and candidate.upper() != "K":
+                brand_label = _identify_brand_from_model(candidate)
+
+    if brand_label:
+        os_name = brand_label
+    elif "iphone" in ua:
+        os_name = "Apple iPhone"
     elif "ipad" in ua:
-        os_name = "iPad"
+        os_name = "Apple iPad"
     elif "android" in ua:
         os_name = "Android Phone"
     elif "windows" in ua:
@@ -133,19 +171,20 @@ def _parse_device_info(user_agent: str) -> str:
     return f"{os_name} • {browser}"
 
 
-def _record_admin_login(request: Request, username: str, status_label: str):
+def _record_login(request: Request, username: str, role: str, status_label: str):
     log_db = None
     try:
         ua = request.headers.get("user-agent") or request.headers.get("User-Agent") or ""
+        client_model = request.headers.get("x-device-model") or request.headers.get("X-Device-Model") or ""
         ip = _extract_client_ip(request)
         log_db = SessionLocal()
         entry = LoginLog(
             id=f"log_{uuid.uuid4().hex[:16]}",
             username=username or "unknown",
-            role="ADMIN",
+            role=role or "CUSTOMER",
             status=status_label,
             ip_address=ip,
-            device_info=_parse_device_info(ua),
+            device_info=_parse_device_info(ua, client_model),
             user_agent=ua[:500],
             created_at=datetime.now(timezone.utc),
         )
@@ -189,14 +228,15 @@ def login_customer(req: LoginRequest, request: Request, db: Session = Depends(ge
                 db.commit()
 
     if not user or not valid_password:
+        _record_login(request, input_str, "CUSTOMER", "FAILED")
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
     if hasattr(user, 'is_active') and user.is_active is False:
+        _record_login(request, user.username or input_str, "CUSTOMER", "DEACTIVATED")
         raise HTTPException(status_code=403, detail="Your account is deactivated. Please contact administrator.")
 
     user_dict = format_user_response(user)
-    if user_dict.get("role") == "ADMIN":
-        _record_admin_login(request, user.username or input_str, "SUCCESS")
+    _record_login(request, user.username or input_str, user_dict.get("role") or "CUSTOMER", "SUCCESS")
     access_token = create_access_token(data={"sub": user.id, "role": user.role.value if hasattr(user.role, 'value') else str(user.role)})
     return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
 
@@ -220,14 +260,14 @@ def login_admin(req: LoginRequest, request: Request, db: Session = Depends(get_d
                 db.commit()
 
     if not user or not valid_password:
-        _record_admin_login(request, u_input, "FAILED")
+        _record_login(request, u_input, "ADMIN", "FAILED")
         raise HTTPException(status_code=401, detail="Invalid admin credentials")
 
     if hasattr(user, 'is_active') and user.is_active is False:
-        _record_admin_login(request, user.username or u_input, "DEACTIVATED")
+        _record_login(request, user.username or u_input, "ADMIN", "DEACTIVATED")
         raise HTTPException(status_code=403, detail="Your admin account is deactivated. Please contact administrator.")
 
-    _record_admin_login(request, user.username or u_input, "SUCCESS")
+    _record_login(request, user.username or u_input, "ADMIN", "SUCCESS")
     user_dict = format_user_response(user)
     access_token = create_access_token(data={"sub": user.id, "role": "ADMIN"})
     return {"access_token": access_token, "token_type": "bearer", "user": user_dict}
