@@ -271,6 +271,12 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
     if not req.items or len(req.items) == 0:
         raise HTTPException(status_code=400, detail="Your bet slip is empty!")
 
+    for item in req.items:
+        t_clean = (item.type or "").strip().lower()
+        n_clean = (item.number or "").strip().upper()
+        if t_clean == "position" or n_clean.startswith(("A:", "B:", "C:")):
+            raise HTTPException(status_code=400, detail="1DIGIT Not Allowed!")
+
     with _ticket_placement_lock:
         # ── 1. AUTHORITATIVE BILLING CUTOFF VALIDATION ──
         now_ist = get_ist_now()

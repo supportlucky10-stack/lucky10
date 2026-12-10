@@ -143,6 +143,7 @@ export const GameDashboardView: React.FC = () => {
   const [isSharingBill, setIsSharingBill] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [minCountModalOpen, setMinCountModalOpen] = useState(false);
+  const [is1DigitBlockedModalOpen, setIs1DigitBlockedModalOpen] = useState(false);
   const [isOverloadedModalOpen, setIsOverloadedModalOpen] = useState(false);
   const [overloadedNumbers, setOverloadedNumbers] = useState<string[]>([]);
   const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
@@ -269,6 +270,7 @@ export const GameDashboardView: React.FC = () => {
     setSavedTicketData(null);
     setIsSharingBill(false);
     setMinCountModalOpen(false);
+    setIs1DigitBlockedModalOpen(false);
     setIsOverloadedModalOpen(false);
     setOverloadedNumbers([]);
     setIsBlockedModalOpen(false);
@@ -519,58 +521,10 @@ export const GameDashboardView: React.FC = () => {
     return arr;
   };
 
-  // Mode 1 Handlers (A, B, C, ALL) - Minimum 5 count required, ₹12 per count
-  const handleMode1Add = (pos: 'A' | 'B' | 'C' | 'ALL') => {
-    if (!isGameSlotOpen(activeGameSlot)) {
-      addToast(`${activeGameSlot} Time Out. Billing is closed for this game.`, 'error');
-      return;
-    }
-    const cnt = parseInt(inputCount);
-    if (!cnt || cnt < 5) {
-      setMinCountModalOpen(true);
-      return;
-    }
-
-    const targetNums = isReverse ? getRangeNumbers(1) : [inputNum.trim()];
-    if (targetNums.length === 0 || targetNums.some((n) => n.length !== 1 || isNaN(Number(n)))) {
-      addToast('Please enter a valid 1-digit number or range', 'error');
-      return;
-    }
-
-    const unitPrice1Digit = 12; // ₹12 per count for 1-digit game
-    const currentPlayMode = isReverse ? 'R' : 'DIRECT';
-    const positions = pos === 'ALL' ? ['A', 'B', 'C'] : [pos];
-    const itemsToAdd: Omit<BetSlipItem, 'id'>[] = [];
-
-    targetNums.forEach((n) => {
-      positions.forEach((p) => {
-        itemsToAdd.push({
-          number: `${p}:${n}`,
-          count: cnt,
-          type: 'Position',
-          playMode: currentPlayMode,
-          unitPrice: unitPrice1Digit,
-          totalAmount: cnt * unitPrice1Digit,
-        });
-      });
-    });
-
-    const res = addBatchToBetSlip(itemsToAdd, customerName);
-
-    if (res.blockedCount > 0 || res.overloadedCount > 0) {
-      setOverloadedNumbers(res.failedNumbers || []);
-      setIsOverloadedModalOpen(true);
-    }
-
-    if (res.addedCount > 0) {
-      addToast(`Added Mode 1 (${pos}) bets for ${res.addedCount} item(s)`, 'success');
-      setInputNum('');
-      setStartRange('');
-      setEndRange('');
-      setStepVal('');
-      setInputCount('');
-      setIsReverse(false);
-    }
+  // Mode 1 Handlers (A, B, C, ALL) - Blocked with popup
+  const handleMode1Add = (_pos: 'A' | 'B' | 'C' | 'ALL') => {
+    setIs1DigitBlockedModalOpen(true);
+    return;
   };
 
   // Mode 2 Handlers (AB, AC, BC, ALL)
@@ -811,18 +765,29 @@ export const GameDashboardView: React.FC = () => {
         return;
       }
 
-      const conflictCheck = checkBatchFor3DigitConflicts(parseRes.items);
+      const has1Digit = parseRes.items.some((it) => it.type === 'Position');
+      const allowedItems = parseRes.items.filter((it) => it.type !== 'Position');
+
+      if (has1Digit) {
+        setIs1DigitBlockedModalOpen(true);
+      }
+
+      if (allowedItems.length === 0) {
+        return;
+      }
+
+      const conflictCheck = checkBatchFor3DigitConflicts(allowedItems);
       if (conflictCheck.hasConflict) {
         setConflictModalData({
           conflictingNumbers: conflictCheck.conflictingNumbers,
-          pendingItems: parseRes.items,
+          pendingItems: allowedItems,
           customerName,
         });
         setIsLimitConflictModalOpen(true);
         return;
       }
 
-      const res = addBatchToBetSlip(parseRes.items, customerName);
+      const res = addBatchToBetSlip(allowedItems, customerName);
 
       if (res.blockedCount > 0 || res.overloadedCount > 0) {
         setOverloadedNumbers(res.failedNumbers || []);
@@ -1538,6 +1503,32 @@ export const GameDashboardView: React.FC = () => {
         </div>
       )}
 
+      {/* 1-DIGIT NOT ALLOWED POP-UP MODAL */}
+      {is1DigitBlockedModalOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 animate-drop-in select-none">
+          <div className="bg-neutral-950 border-2 border-rose-500 rounded-2xl max-w-xs w-full p-5 shadow-[0_0_40px_rgba(244,63,94,0.35)] space-y-4 text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-950 text-rose-400 border border-rose-800 flex items-center justify-center mx-auto shadow-inner">
+              <AlertTriangle className="w-7 h-7 stroke-[2.5]" />
+            </div>
+            <div className="space-y-1 font-mono">
+              <h4 className="font-black text-white text-base uppercase tracking-wide">
+                1DIGIT Not Allowed!
+              </h4>
+              <p className="text-xs text-neutral-400 font-bold">
+                1-Digit game is currently blocked. Only 2-Digit and 3-Digit bills can be generated.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIs1DigitBlockedModalOpen(false)}
+              className="w-full py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:brightness-110 active:scale-95 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow cursor-pointer transition-all border border-rose-400 font-mono"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* MINIMUM 5 COUNT REQUIRED POP-UP MODAL (1-Digit Game Only) */}
       {minCountModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 animate-drop-in select-none">
@@ -1557,6 +1548,7 @@ export const GameDashboardView: React.FC = () => {
               type="button"
               onClick={() => {
                 setMinCountModalOpen(false);
+    setIs1DigitBlockedModalOpen(false);
                 countInputRef.current?.focus();
               }}
               className="w-full py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:brightness-110 active:scale-95 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow cursor-pointer transition-all border border-rose-400 font-mono"
