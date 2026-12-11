@@ -377,7 +377,7 @@ export const GameDashboardView: React.FC = () => {
         const t = (it.type || '').toUpperCase();
         const normT: 'DIRECT' | 'BOX' = (t === 'BOX' || t === 'SHUFFLE') ? 'BOX' : 'DIRECT';
         const isConflict = (bookedTypes[clean] && bookedTypes[clean].has(normT)) ||
-                           (draftTypes[clean] && draftTypes[clean].has(normT));
+          (draftTypes[clean] && draftTypes[clean].has(normT));
         if (!isConflict) {
           validItems.push(it);
           if (!draftTypes[clean]) draftTypes[clean] = new Set();
@@ -432,7 +432,7 @@ export const GameDashboardView: React.FC = () => {
     try {
       sessionStorage.setItem('lucky10_last_ack_cutoff', currentKey);
       sessionStorage.setItem(`lucky10_ack_cutoff_${currentKey}`, 'true');
-    } catch {}
+    } catch { }
     setAcknowledgedCutoffSlot(currentKey);
     setIsGameOverModalOpen(false);
     clearTemporaryBillForm();
@@ -467,7 +467,7 @@ export const GameDashboardView: React.FC = () => {
         isAcked =
           sessionStorage.getItem(`lucky10_ack_cutoff_${currentKey}`) === 'true' ||
           sessionStorage.getItem('lucky10_last_ack_cutoff') === currentKey;
-      } catch {}
+      } catch { }
 
       if (!isGameSlotOpen(activeGameSlot)) {
         if (!isGameOverModalOpen && acknowledgedCutoffSlot !== currentKey && !isAcked) {
@@ -865,9 +865,8 @@ export const GameDashboardView: React.FC = () => {
                 setIsSaving(false);
               }
             }}
-            className={`px-5 py-1.5 ${theme.saveBtnBg} ${theme.saveBtnText} font-black text-xs sm:text-sm tracking-wider rounded-lg shadow uppercase transition-opacity transition-transform duration-150 ${
-              isSaving || betSlip.length === 0 || !isGameSlotOpen(activeGameSlot) ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-95 active:scale-95 cursor-pointer'
-            }`}
+            className={`px-5 py-1.5 ${theme.saveBtnBg} ${theme.saveBtnText} font-black text-xs sm:text-sm tracking-wider rounded-lg shadow uppercase transition-opacity transition-transform duration-150 ${isSaving || betSlip.length === 0 || !isGameSlotOpen(activeGameSlot) ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-95 active:scale-95 cursor-pointer'
+              }`}
           >
             {isSaving ? 'SAVING...' : 'SAVE'}
           </button>
@@ -907,13 +906,12 @@ export const GameDashboardView: React.FC = () => {
                       setIsSlotDropdownOpen(false);
                       addToast(`Switched to ${slot}`, 'info');
                     }}
-                    className={`w-full py-2 px-3 rounded-lg font-black text-xs uppercase tracking-wide flex items-center justify-between transition-all ${
-                      !isOpen
+                    className={`w-full py-2 px-3 rounded-lg font-black text-xs uppercase tracking-wide flex items-center justify-between transition-all ${!isOpen
                         ? `${slotTheme.badgeBg} ${slotTheme.badgeText} border ${slotTheme.badgeBorder} opacity-40 cursor-not-allowed`
                         : isSelected
-                        ? `${slotTheme.badgeBg} ${slotTheme.badgeText} border ${slotTheme.badgeBorder} cursor-pointer`
-                        : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800 hover:border-neutral-700 cursor-pointer'
-                    }`}
+                          ? `${slotTheme.badgeBg} ${slotTheme.badgeText} border ${slotTheme.badgeBorder} cursor-pointer`
+                          : 'bg-neutral-900 text-neutral-300 hover:text-white border border-neutral-800 hover:border-neutral-700 cursor-pointer'
+                      }`}
                   >
                     <span className="flex items-center gap-1.5">
                       <span>{DROPDOWN_SLOT_LABELS[slot]}</span>
@@ -930,11 +928,10 @@ export const GameDashboardView: React.FC = () => {
 
       {/* Main Layout Flow */}
       <div className="w-full px-3 sm:px-8 py-3 max-w-4xl mx-auto flex-1 flex flex-col space-y-3 sm:space-y-4">
-        
+
         {/* TABBED GAME ENTRY CARD */}
-        <div className={`bg-neutral-950 text-white rounded-2xl p-3 sm:p-4 ${theme.cardBorder} ${theme.cardShadow} border-2 space-y-3 transition-all shrink-0 ${
-          !isGameSlotOpen(activeGameSlot) ? 'opacity-80' : ''
-        }`}>
+        <div className={`bg-neutral-950 text-white rounded-2xl p-3 sm:p-4 ${theme.cardBorder} ${theme.cardShadow} border-2 space-y-3 transition-all shrink-0 ${!isGameSlotOpen(activeGameSlot) ? 'opacity-80' : ''
+          }`}>
           {!isGameSlotOpen(activeGameSlot) && (
             <div className="bg-rose-950/40 border border-rose-800/80 rounded-xl px-3 py-2 flex items-center justify-center text-xs font-mono">
               <span className="text-rose-400 font-bold flex items-center gap-1.5 uppercase tracking-wide">
@@ -943,10 +940,10 @@ export const GameDashboardView: React.FC = () => {
               </span>
             </div>
           )}
-          
+
           {/* Header Row inside Entry Card: Mode Tabs, Customer Box, R & Set Checkboxes */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-900 pb-2.5">
-            
+
             {/* Mode Selector Tabs (1, 2, 3) */}
             <div className="flex items-center gap-1">
               {[1, 2, 3].map((m) => (
@@ -965,11 +962,10 @@ export const GameDashboardView: React.FC = () => {
                     setInputCount('');
                     setBoxCount('');
                   }}
-                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-black text-xs sm:text-sm flex items-center justify-center cursor-pointer ${
-                    activeMode === m
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-black text-xs sm:text-sm flex items-center justify-center cursor-pointer ${activeMode === m
                       ? `${theme.activeTabBg} ${theme.activeTabText} border ${theme.activeTabBorder} shadow-md font-black`
                       : `bg-black ${theme.inactiveTabText} border ${theme.inactiveTabBorder} font-bold`
-                  }`}
+                    }`}
                 >
                   {m}
                 </button>
@@ -1035,244 +1031,244 @@ export const GameDashboardView: React.FC = () => {
             </div>
           </div>
 
-            {isReverse ? (
-              /* Range Mode (4 inputs for Mode 1 & 2: Start, End, Step, Count; 5 inputs for Mode 3: + Box Count) */
-              <div className={`grid ${activeMode === 3 ? 'grid-cols-5' : 'grid-cols-4'} gap-1 sm:gap-2`}>
-                <div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={activeMode}
-                    placeholder="Start"
-                    value={startRange}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '');
-                      setStartRange(val);
-                      if (val.length === activeMode) {
-                        endRangeRef.current?.focus();
-                      }
-                    }}
-                    className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
-
-                <div>
-                  <input
-                    ref={endRangeRef}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={activeMode}
-                    placeholder="End"
-                    value={endRange}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '');
-                      setEndRange(val);
-                      if (val.length === activeMode) {
-                        stepValRef.current?.focus();
-                      }
-                    }}
-                    className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
-
-                <div>
-                  <input
-                    ref={stepValRef}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    placeholder="Step"
-                    value={stepVal}
-                    onChange={(e) => setStepVal(e.target.value.replace(/\D/g, ''))}
-                    className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
-
-                <div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    placeholder={activeMode === 3 ? 'Super Count' : 'Count'}
-                    value={inputCount}
-                    onChange={(e) => setInputCount(e.target.value.replace(/\D/g, ''))}
-                    className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
-
-                {activeMode === 3 && (
-                  <div>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      placeholder="Box Count"
-                      value={boxCount}
-                      onChange={(e) => setBoxCount(e.target.value.replace(/\D/g, ''))}
-                      className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                    />
-                  </div>
-                )}
+          {isReverse ? (
+            /* Range Mode (4 inputs for Mode 1 & 2: Start, End, Step, Count; 5 inputs for Mode 3: + Box Count) */
+            <div className={`grid ${activeMode === 3 ? 'grid-cols-5' : 'grid-cols-4'} gap-1 sm:gap-2`}>
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={activeMode}
+                  placeholder="Start"
+                  value={startRange}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    setStartRange(val);
+                    if (val.length === activeMode) {
+                      endRangeRef.current?.focus();
+                    }
+                  }}
+                  className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
               </div>
-            ) : (
-              /* Normal Mode (3 inputs: Number, Count, Box Count) matching Photo 1 */
-              <div className="grid grid-cols-12 gap-2 sm:gap-3">
-                <div className={activeMode === 3 ? 'col-span-4' : 'col-span-6'}>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={activeMode}
-                    placeholder="Number"
-                    value={inputNum}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '');
-                      setInputNum(val);
-                      if (val.length === activeMode) {
-                        countInputRef.current?.focus();
-                      }
-                    }}
-                    className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
 
-                <div className={activeMode === 3 ? 'col-span-4' : 'col-span-6'}>
-                  <input
-                    ref={countInputRef}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    placeholder={activeMode === 3 ? 'Super Count' : 'Count'}
-                    value={inputCount}
-                    onChange={(e) => setInputCount(e.target.value.replace(/\D/g, ''))}
-                    className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                  />
-                </div>
-
-                {activeMode === 3 && (
-                  <div className="col-span-4">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      placeholder="Box Count"
-                      value={boxCount}
-                      onChange={(e) => setBoxCount(e.target.value.replace(/\D/g, ''))}
-                      className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
-                    />
-                  </div>
-                )}
+              <div>
+                <input
+                  ref={endRangeRef}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={activeMode}
+                  placeholder="End"
+                  value={endRange}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    setEndRange(val);
+                    if (val.length === activeMode) {
+                      stepValRef.current?.focus();
+                    }
+                  }}
+                  className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
               </div>
-            )}
 
-            {/* Action Buttons Row matching selected Mode - Dynamic Slot Colors */}
-            <div>
-              {activeMode === 1 && (
-                <div className="grid grid-cols-4 gap-2">
-                  {(['A', 'B', 'C'] as const).map((pos) => (
-                    <button
-                      key={pos}
-                      type="button"
-                      onClick={() => handleMode1Add(pos)}
-                      className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] text-black font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-110 active:scale-95 uppercase tracking-wide border-2 border-[#fef08a] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                    >
-                      {pos}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => handleMode1Add('ALL')}
-                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    ALL
-                  </button>
-                </div>
-              )}
+              <div>
+                <input
+                  ref={stepValRef}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="Step"
+                  value={stepVal}
+                  onChange={(e) => setStepVal(e.target.value.replace(/\D/g, ''))}
+                  className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
+              </div>
 
-              {activeMode === 2 && (
-                <div className="grid grid-cols-4 gap-2">
-                  {(['AB', 'BC', 'AC'] as const).map((pair) => (
-                    <button
-                      key={pair}
-                      type="button"
-                      onClick={() => handleMode2Add(pair)}
-                      className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#8B0000] via-[#660000] to-[#3a0000] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-125 active:scale-95 uppercase tracking-wide border-2 border-[#b91c1c] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                    >
-                      {pair}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => handleMode2Add('ALL')}
-                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    ALL
-                  </button>
-                </div>
-              )}
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={activeMode === 3 ? 'Super Count' : 'Count'}
+                  value={inputCount}
+                  onChange={(e) => setInputCount(e.target.value.replace(/\D/g, ''))}
+                  className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
+              </div>
 
               {activeMode === 3 && (
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleMode3Add('BOTH')}
-                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    BOTH
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMode3Add('SUPER')}
-                    className="w-full h-10 sm:h-11 bg-black text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-white/90 cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    SUPER
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMode3Add('BOX')}
-                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#6b1675] via-[#4d0f54] to-[#2e0933] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a82ab8] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
-                  >
-                    BOX
-                  </button>
+                <div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    placeholder="Box Count"
+                    value={boxCount}
+                    onChange={(e) => setBoxCount(e.target.value.replace(/\D/g, ''))}
+                    className="w-full h-10 sm:h-11 px-0.5 bg-white text-black font-extrabold text-[10px] sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-[10px] sm:placeholder:text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                  />
                 </div>
               )}
             </div>
+          ) : (
+            /* Normal Mode (3 inputs: Number, Count, Box Count) matching Photo 1 */
+            <div className="grid grid-cols-12 gap-2 sm:gap-3">
+              <div className={activeMode === 3 ? 'col-span-4' : 'col-span-6'}>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={activeMode}
+                  placeholder="Number"
+                  value={inputNum}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '');
+                    setInputNum(val);
+                    if (val.length === activeMode) {
+                      countInputRef.current?.focus();
+                    }
+                  }}
+                  className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
+              </div>
 
+              <div className={activeMode === 3 ? 'col-span-4' : 'col-span-6'}>
+                <input
+                  ref={countInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={activeMode === 3 ? 'Super Count' : 'Count'}
+                  value={inputCount}
+                  onChange={(e) => setInputCount(e.target.value.replace(/\D/g, ''))}
+                  className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                />
+              </div>
+
+              {activeMode === 3 && (
+                <div className="col-span-4">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    placeholder="Box Count"
+                    value={boxCount}
+                    onChange={(e) => setBoxCount(e.target.value.replace(/\D/g, ''))}
+                    className="w-full h-10 sm:h-11 px-1 sm:px-2 bg-white text-black font-extrabold text-xs sm:text-sm rounded-xl placeholder-gray-500 placeholder:text-xs sm:placeholder:text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-inner"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Action Buttons Row matching selected Mode - Dynamic Slot Colors */}
+          <div>
+            {activeMode === 1 && (
+              <div className="grid grid-cols-4 gap-2">
+                {(['A', 'B', 'C'] as const).map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => handleMode1Add(pos)}
+                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] text-black font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-110 active:scale-95 uppercase tracking-wide border-2 border-[#fef08a] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                  >
+                    {pos}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => handleMode1Add('ALL')}
+                  className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                >
+                  ALL
+                </button>
+              </div>
+            )}
+
+            {activeMode === 2 && (
+              <div className="grid grid-cols-4 gap-2">
+                {(['AB', 'BC', 'AC'] as const).map((pair) => (
+                  <button
+                    key={pair}
+                    type="button"
+                    onClick={() => handleMode2Add(pair)}
+                    className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#8B0000] via-[#660000] to-[#3a0000] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-125 active:scale-95 uppercase tracking-wide border-2 border-[#b91c1c] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                  >
+                    {pair}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => handleMode2Add('ALL')}
+                  className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                >
+                  ALL
+                </button>
+              </div>
+            )}
+
+            {activeMode === 3 && (
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleMode3Add('BOTH')}
+                  className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#7e6914] via-[#5e4e0e] to-[#3b3108] text-[#fce888] font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a68c22] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                >
+                  BOTH
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMode3Add('SUPER')}
+                  className="w-full h-10 sm:h-11 bg-black text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-white/90 cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                >
+                  SUPER
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMode3Add('BOX')}
+                  className="w-full h-10 sm:h-11 bg-gradient-to-b from-[#6b1675] via-[#4d0f54] to-[#2e0933] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:brightness-115 active:scale-95 uppercase tracking-wide border-2 border-[#a82ab8] cursor-pointer flex items-center justify-center [touch-action:manipulation] [-webkit-tap-highlight-color:transparent]"
+                >
+                  BOX
+                </button>
+              </div>
+            )}
           </div>
+
+        </div>
 
         {/* Subtotal Summary Bar (COUNT & TOTAL) Placed Down Below Entry Card */}
         <div className="bg-neutral-950 text-white px-4 py-2.5 rounded-xl border border-neutral-800 flex items-center justify-between text-xs sm:text-sm md:text-base font-black tracking-wider uppercase shadow-md shrink-0">
@@ -1291,71 +1287,71 @@ export const GameDashboardView: React.FC = () => {
           </div>
 
           <div className="divide-y divide-gray-200 flex-1 min-h-0 overflow-y-auto text-[11px] sm:text-xs font-bold">
-              {betSlip.length === 0 ? null : (
-                betSlip.map((item) => {
-                  const displayType = (item.number.includes(':')
-                    ? item.number.split(':')[0]
-                    : item.type === 'Direct'
+            {betSlip.length === 0 ? null : (
+              betSlip.map((item) => {
+                const displayType = (item.number.includes(':')
+                  ? item.number.split(':')[0]
+                  : item.type === 'Direct'
                     ? 'SUPER'
                     : item.type === 'Shuffle'
-                    ? 'BOX'
-                    : item.type).toUpperCase();
-                  const displayNumber = item.number.includes(':')
-                    ? item.number.split(':')[1]
-                    : item.number;
+                      ? 'BOX'
+                      : item.type).toUpperCase();
+                const displayNumber = item.number.includes(':')
+                  ? item.number.split(':')[1]
+                  : item.number;
 
-                  // Dynamic text color styling matching the game's original button colors
-                  let textColor = 'text-black';
-                  let typeTextColor = 'text-black';
+                // Dynamic text color styling matching the game's original button colors
+                let textColor = 'text-black';
+                let typeTextColor = 'text-black';
 
-                  if (['A', 'B', 'C'].includes(displayType)) {
-                    // Golden Yellow (1-Digit: A, B, C)
-                    textColor = 'text-amber-600';
-                    typeTextColor = 'text-amber-700';
-                  } else if (['AB', 'AC', 'BC'].includes(displayType)) {
-                    // #8B0000 Dark Red (2-Digit: AB, AC, BC)
-                    textColor = 'text-red-700';
-                    typeTextColor = 'text-[#8B0000]';
-                  } else if (displayType === 'SUPER') {
-                    // Jet Black (3-Digit SUPER)
-                    textColor = 'text-black';
-                    typeTextColor = 'text-black';
-                  } else if (displayType === 'BOX') {
-                    // Deep Purple / Plum (3-Digit BOX)
-                    textColor = 'text-purple-800';
-                    typeTextColor = 'text-purple-900';
-                  }
+                if (['A', 'B', 'C'].includes(displayType)) {
+                  // Golden Yellow (1-Digit: A, B, C)
+                  textColor = 'text-amber-600';
+                  typeTextColor = 'text-amber-700';
+                } else if (['AB', 'AC', 'BC'].includes(displayType)) {
+                  // #8B0000 Dark Red (2-Digit: AB, AC, BC)
+                  textColor = 'text-red-700';
+                  typeTextColor = 'text-[#8B0000]';
+                } else if (displayType === 'SUPER') {
+                  // Jet Black (3-Digit SUPER)
+                  textColor = 'text-black';
+                  typeTextColor = 'text-black';
+                } else if (displayType === 'BOX') {
+                  // Deep Purple / Plum (3-Digit BOX)
+                  textColor = 'text-purple-800';
+                  typeTextColor = 'text-purple-900';
+                }
 
-                  return (
-                    <div key={item.id} className="grid grid-cols-5 py-0.5 px-1 items-center text-center bg-white hover:bg-neutral-50 transition-colors">
-                      <span className={`font-black text-[11px] sm:text-xs uppercase border-r border-gray-200 truncate px-0.5 ${typeTextColor}`}>
-                        {displayType}
-                      </span>
-                      <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
-                        {displayNumber}
-                      </span>
-                      <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
-                        {item.count}
-                      </span>
-                      <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
-                        {item.totalAmount ?? (item.count * (item.unitPrice || 10))}
-                      </span>
-                      <div className="flex items-center justify-center">
-                        <button
-                          onClick={() => removeFromBetSlip(item.id)}
-                          className="text-neutral-700 hover:text-red-600 p-0.5 cursor-pointer transition-colors"
-                          title="Remove item"
-                        >
-                          <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-800 hover:text-red-600" />
-                        </button>
-                      </div>
+                return (
+                  <div key={item.id} className="grid grid-cols-5 py-0.5 px-1 items-center text-center bg-white hover:bg-neutral-50 transition-colors">
+                    <span className={`font-black text-[11px] sm:text-xs uppercase border-r border-gray-200 truncate px-0.5 ${typeTextColor}`}>
+                      {displayType}
+                    </span>
+                    <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
+                      {displayNumber}
+                    </span>
+                    <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
+                      {item.count}
+                    </span>
+                    <span className={`font-mono font-bold text-[11px] sm:text-xs border-r border-gray-200 truncate px-0.5 ${textColor}`}>
+                      {item.totalAmount ?? (item.count * (item.unitPrice || 10))}
+                    </span>
+                    <div className="flex items-center justify-center">
+                      <button
+                        onClick={() => removeFromBetSlip(item.id)}
+                        className="text-neutral-700 hover:text-red-600 p-0.5 cursor-pointer transition-colors"
+                        title="Remove item"
+                      >
+                        <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-800 hover:text-red-600" />
+                      </button>
                     </div>
-                  );
-                })
-              )}
-            </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
+      </div>
 
 
 
@@ -1375,11 +1371,10 @@ export const GameDashboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleCopySavedBillId}
-                  className={`p-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-center active:scale-90 ${
-                    copiedSavedBillId
+                  className={`p-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-center active:scale-90 ${copiedSavedBillId
                       ? 'bg-emerald-950 border-emerald-500 text-emerald-400'
                       : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-700 text-gold hover:text-white'
-                  }`}
+                    }`}
                   title="Copy Bill ID"
                 >
                   {copiedSavedBillId ? (
@@ -1512,7 +1507,7 @@ export const GameDashboardView: React.FC = () => {
             </div>
             <div className="space-y-1 font-mono">
               <h4 className="font-black text-white text-base uppercase tracking-wide">
-                1DIGIT NOT ALLOWED!
+                1 DIGIT NOT ALLOWED!
               </h4>
             </div>
             <button
@@ -1545,7 +1540,7 @@ export const GameDashboardView: React.FC = () => {
               type="button"
               onClick={() => {
                 setMinCountModalOpen(false);
-    setIs1DigitBlockedModalOpen(false);
+                setIs1DigitBlockedModalOpen(false);
                 countInputRef.current?.focus();
               }}
               className="w-full py-2.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:brightness-110 active:scale-95 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow cursor-pointer transition-all border border-rose-400 font-mono"
