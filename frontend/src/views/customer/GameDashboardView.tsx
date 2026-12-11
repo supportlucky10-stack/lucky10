@@ -1512,11 +1512,8 @@ export const GameDashboardView: React.FC = () => {
             </div>
             <div className="space-y-1 font-mono">
               <h4 className="font-black text-white text-base uppercase tracking-wide">
-                1DIGIT Not Allowed!
+                1DIGIT NOT ALLOWED!
               </h4>
-              <p className="text-xs text-neutral-400 font-bold">
-                1-Digit game is currently blocked. Only 2-Digit and 3-Digit bills can be generated.
-              </p>
             </div>
             <button
               type="button"
