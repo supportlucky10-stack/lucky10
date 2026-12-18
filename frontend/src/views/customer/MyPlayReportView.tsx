@@ -234,6 +234,7 @@ export const MyPlayReportView: React.FC = () => {
   const [deletedSuccessBillId, setDeletedSuccessBillId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [copiedWinningCardId, setCopiedWinningCardId] = useState<string | null>(null);
+  const [copiedPrizeCardId, setCopiedPrizeCardId] = useState<string | null>(null);
   const detailLongPressTimerRef = React.useRef<any>(null);
 
   // Strictly isolate tickets for the logged-in user / agency
@@ -343,6 +344,47 @@ export const MyPlayReportView: React.FC = () => {
     setTimeout(() => {
       setCopiedWinningCardId((prev) => (prev === cardId ? null : prev));
     }, 2000);
+  };
+
+  const getTemplatePrizeLabel = (card: any, category?: string): string => {
+    const catUpper = (category || card.gameMode || card.type || '').toUpperCase().trim();
+    const p = (card.prize || '').toUpperCase();
+
+    if (catUpper === 'BOX' || p.includes('BOX')) {
+      if (p.includes('DOUBLE DIRECT')) return 'Box - Double Direct';
+      if (p.includes('DOUBLE TURN')) return 'Box - Double Turn';
+      if (p.includes('ULTA') || p.includes('ULTRA')) return 'Box - Ultra Turn';
+      if (p.includes('STRAIGHT')) return 'Box - Straight';
+      return 'Box - Straight';
+    }
+
+    if (catUpper && catUpper !== 'SUPER') {
+      return catUpper;
+    }
+
+    if (p.includes('1ST')) return '1st Prize';
+    if (p.includes('2ND')) return '2nd Prize';
+    if (p.includes('3RD')) return '3rd Prize';
+    if (p.includes('4TH')) return '4th Prize';
+    if (p.includes('5TH')) return '5th Prize';
+    if (p.includes('COMPLIMENT') || p.includes('6TH')) return 'Compliments';
+    return '1st Prize';
+  };
+
+  const handleCopyPrizeTemplate = async (card: any, category: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const prizeLabel = getTemplatePrizeLabel(card, category);
+    const formattedAmount = Number(card.total || 0).toLocaleString('en-IN');
+    const text =
+      `🏆🏆🏆🏆🏆🏆🏆🏆\n\n` +
+      `BILL ID : ${card.ticketId}\n` +
+      `NUMBER : ${card.number}\n` +
+      `COUNT : ${card.count}\n` +
+      `PRIZE : ${prizeLabel}\n` +
+      `AMOUNT : ₹${formattedAmount}/-`;
+    await copyTextToClipboard(text);
+    setCopiedPrizeCardId(card.id);
+    addToast(`Copied ${prizeLabel} details`, 'success');
   };
 
   const startDetailLongPress = (tkt: any) => {
@@ -2125,9 +2167,33 @@ export const MyPlayReportView: React.FC = () => {
                             <span className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs px-3 py-1 rounded-lg shadow-[0_0_12px_rgba(16,185,129,0.5)] border border-emerald-300/60 uppercase tracking-widest flex items-center gap-1.5">
                               🏆 {getPrizePositionDisplay(card, group.category)}
                             </span>
-                            <span className="text-amber-300 font-black text-base font-mono tracking-widest bg-black px-2.5 py-0.5 rounded-lg border border-amber-400/50 shadow-[0_0_10px_rgba(251,191,36,0.35)]">
-                              {card.number}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyPrizeTemplate(card, group.category, e)}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-1 border active:scale-95 ${
+                                  copiedPrizeCardId === card.id
+                                    ? 'bg-emerald-950/90 text-emerald-300 border-emerald-400/70 shadow-[0_0_10px_rgba(16,185,129,0.4)]'
+                                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-gold border-neutral-700 hover:border-gold/50'
+                                }`}
+                                title="Copy prize details"
+                              >
+                                {copiedPrizeCardId === card.id ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                              <span className="text-amber-300 font-black text-base font-mono tracking-widest bg-black px-2.5 py-0.5 rounded-lg border border-amber-400/50 shadow-[0_0_10px_rgba(251,191,36,0.35)]">
+                                {card.number}
+                              </span>
+                            </div>
                           </div>
 
                           {/* Agency & Customer Info Bar */}
