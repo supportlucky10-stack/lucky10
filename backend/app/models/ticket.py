@@ -14,6 +14,7 @@ class Ticket(Base):
     status = Column(String, default="PENDING", nullable=False, index=True)  # PENDING, WON, LOST
     placed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
     win_amount = Column(Float, default=0.0)
+    idempotency_key = Column(String, nullable=True, unique=True, index=True)
 
     user = relationship("User", back_populates="tickets")
     items = relationship("BetItem", back_populates="ticket", cascade="all, delete-orphan", order_by="BetItem.id")

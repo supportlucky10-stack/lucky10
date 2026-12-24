@@ -27,6 +27,7 @@ class TicketCreateSchema(BaseModel):
     totalAmount: float = Field(..., gt=0)
     actionType: Optional[str] = "PAY"  # PAY or SAVE
     customerName: Optional[str] = "Customer"
+    idempotencyKey: Optional[str] = Field(default=None, max_length=128)
 
     @field_validator("actionType")
     @classmethod

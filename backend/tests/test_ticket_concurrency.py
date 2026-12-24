@@ -139,3 +139,54 @@ def test_idempotency_duplicate_guard(client, test_customer_user, customer_token_
     t2 = res2.json()
 
     assert t1["id"] == t2["id"]
+
+
+def test_client_idempotency_key_dedup_and_intentional_repeat(client, test_customer_user, customer_token_headers):
+    """
+    1. Same idempotencyKey sent twice always returns the same ticket ID (no duplicate bill).
+    2. Different idempotencyKey with the exact same bill content creates a new bill.
+    """
+    base_payload = {
+        "customerName": "RepeatCustomer",
+        "gameSlot": "3 PM Game",
+        "actionType": "SAVE",
+        "totalAmount": 20.0,
+        "items": [
+            {
+                "number": "456",
+                "count": 2,
+                "type": "SUPER",
+                "unitPrice": 10.0,
+                "totalAmount": 20.0,
+            }
+        ],
+    }
+
+    res1 = client.post(
+        "/api/customer/tickets",
+        json={**base_payload, "idempotencyKey": "key-attempt-1"},
+        headers=customer_token_headers,
+    )
+    assert res1.status_code == 200
+    t1 = res1.json()
+
+    # Retry with the same idempotencyKey must return the exact same ticket
+    res2 = client.post(
+        "/api/customer/tickets",
+        json={**base_payload, "idempotencyKey": "key-attempt-1"},
+        headers=customer_token_headers,
+    )
+    assert res2.status_code == 200
+    t2 = res2.json()
+    assert t1["id"] == t2["id"]
+
+    # Intentional repeat bill with a new idempotencyKey must create a new ticket
+    res3 = client.post(
+        "/api/customer/tickets",
+        json={**base_payload, "idempotencyKey": "key-attempt-2"},
+        headers=customer_token_headers,
+    )
+    assert res3.status_code == 200
+    t3 = res3.json()
+    assert t3["id"] != t1["id"]
+

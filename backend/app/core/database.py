@@ -68,9 +68,15 @@ def ensure_schema_compatibility():
                         conn.execute(text("ALTER TABLE game_results ADD COLUMN published_at_1st DATETIME"))
                     if "published_at_other" not in cols:
                         conn.execute(text("ALTER TABLE game_results ADD COLUMN published_at_other DATETIME"))
+                t_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(tickets)")).fetchall()]
+                if t_cols and "idempotency_key" not in t_cols:
+                    conn.execute(text("ALTER TABLE tickets ADD COLUMN idempotency_key VARCHAR"))
+                    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_tickets_idempotency_key ON tickets (idempotency_key)"))
             elif engine.dialect.name == "postgresql":
                 conn.execute(text("ALTER TABLE game_results ADD COLUMN IF NOT EXISTS published_at_1st TIMESTAMP WITH TIME ZONE"))
                 conn.execute(text("ALTER TABLE game_results ADD COLUMN IF NOT EXISTS published_at_other TIMESTAMP WITH TIME ZONE"))
+                conn.execute(text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_tickets_idempotency_key ON tickets (idempotency_key)"))
     except Exception:
         pass
 

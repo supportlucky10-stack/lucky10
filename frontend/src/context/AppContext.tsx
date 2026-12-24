@@ -211,6 +211,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 
   const isSavingTicketRef = useRef(false);
+  const betSlipIdempotencyKeyRef = useRef<string | null>(null);
+  const generateIdempotencyKey = (): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `idem_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  };
+  useEffect(() => {
+    betSlipIdempotencyKeyRef.current = null;
+  }, [betSlip, activeGameSlot]);
   const placedCountCacheRef = useRef<{
     cacheKey: string;
     countsMap: Map<string, number>;
@@ -1316,45 +1326,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return null;
     }
 
-    const agencyId = currentUser?.id || currentUser?.username || '';
-    const cleanCustName = (customerName && customerName.trim() && customerName.trim().toLowerCase() !== 'customer') ? customerName.trim() : '';
-
-    const betSlipCountByKey: Record<string, { num: string; type: string; count: number }> = {};
-    for (const item of betSlip) {
-      const rawNum = item.number.trim();
-      const normType = (item.type || '').toUpperCase() === 'SUPER' || (item.type || '').toUpperCase() === 'DIRECT' ? 'DIRECT' : ((item.type || '').toUpperCase() === 'BOX' || (item.type || '').toUpperCase() === 'SHUFFLE' ? 'BOX' : item.type);
-      const key = `${rawNum}_${normType}`;
-      if (!betSlipCountByKey[key]) {
-        betSlipCountByKey[key] = { num: rawNum, type: item.type || '', count: 0 };
-      }
-      betSlipCountByKey[key].count += item.count;
-    }
-
-    for (const { num, type, count } of Object.values(betSlipCountByKey)) {
-      const validation = checkBetEligibility(agencyId, activeGameSlot, num, count, type, cleanCustName, true);
-      if (!validation.ok) {
-        throw new Error(validation.reason || 'Number Overloaded! Not in Booked.');
-      }
-    }
-
-    const mode1Items = betSlip.filter((item) => {
-      if (item.number.includes(':')) {
-        const parts = item.number.split(':');
-        return parts.length === 2 && parts[1].length === 1;
-      }
-      return false;
-    });
-    const mode1TotalCount = mode1Items.reduce((sum, item) => sum + item.count, 0);
-
-    if (mode1TotalCount > 0 && mode1TotalCount < 5) {
-      throw new Error('Minimum 5 Count Required!');
-    }
-
     isSavingTicketRef.current = true;
-    const total = betSlip.reduce((sum, item) => sum + item.totalAmount, 0);
-
     try {
-      const newTicket = await customerService.placeTicket(activeGameSlot, betSlip, total, 'SAVE', cleanCustName);
+      const agencyId = currentUser?.id || currentUser?.username || '';
+      const cleanCustName = (customerName && customerName.trim() && customerName.trim().toLowerCase() !== 'customer') ? customerName.trim() : '';
+
+      const betSlipCountByKey: Record<string, { num: string; type: string; count: number }> = {};
+      for (const item of betSlip) {
+        const rawNum = item.number.trim();
+        const normType = (item.type || '').toUpperCase() === 'SUPER' || (item.type || '').toUpperCase() === 'DIRECT' ? 'DIRECT' : ((item.type || '').toUpperCase() === 'BOX' || (item.type || '').toUpperCase() === 'SHUFFLE' ? 'BOX' : item.type);
+        const key = `${rawNum}_${normType}`;
+        if (!betSlipCountByKey[key]) {
+          betSlipCountByKey[key] = { num: rawNum, type: item.type || '', count: 0 };
+        }
+        betSlipCountByKey[key].count += item.count;
+      }
+
+      for (const { num, type, count } of Object.values(betSlipCountByKey)) {
+        const validation = checkBetEligibility(agencyId, activeGameSlot, num, count, type, cleanCustName, true);
+        if (!validation.ok) {
+          throw new Error(validation.reason || 'Number Overloaded! Not in Booked.');
+        }
+      }
+
+      const mode1Items = betSlip.filter((item) => {
+        if (item.number.includes(':')) {
+          const parts = item.number.split(':');
+          return parts.length === 2 && parts[1].length === 1;
+        }
+        return false;
+      });
+      const mode1TotalCount = mode1Items.reduce((sum, item) => sum + item.count, 0);
+
+      if (mode1TotalCount > 0 && mode1TotalCount < 5) {
+        throw new Error('Minimum 5 Count Required!');
+      }
+
+      if (!betSlipIdempotencyKeyRef.current) {
+        betSlipIdempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      const total = betSlip.reduce((sum, item) => sum + item.totalAmount, 0);
+
+      const newTicket = await customerService.placeTicket(
+        activeGameSlot,
+        betSlip,
+        total,
+        'SAVE',
+        cleanCustName,
+        betSlipIdempotencyKeyRef.current
+      );
 
       if (currentUser) {
         newTicket.userId = currentUser.id;

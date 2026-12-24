@@ -296,26 +296,37 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
 
         user = current_user
 
-        # ── DUPLICATE / RETRY IDEMPOTENCY GUARD (3-Second Window) ──
-        c_req_clean = (req.customerName or "").strip().lower()
-        if c_req_clean == "customer":
-            c_req_clean = ""
+        # ── 1b. CLIENT IDEMPOTENCY KEY GUARD ──
+        idem_key = (req.idempotencyKey or "").strip() or None
+        if idem_key:
+            existing_idem = db.query(Ticket).options(joinedload(Ticket.items)).filter(
+                Ticket.idempotency_key == idem_key,
+                Ticket.user_id == user.id,
+            ).first()
+            if existing_idem:
+                return format_ticket(existing_idem)
 
-        recent_same_ticket = db.query(Ticket).options(joinedload(Ticket.items)).filter(
-            Ticket.user_id == user.id,
-            Ticket.game_slot == req.gameSlot,
-            Ticket.total_amount == req.totalAmount,
-            Ticket.placed_at >= (now_ist.astimezone(timezone.utc) - timedelta(seconds=3))
-        ).first()
-        if recent_same_ticket and len(recent_same_ticket.items) == len(req.items):
-            rec_cust_clean = (recent_same_ticket.customer_name or "").strip().lower()
-            if rec_cust_clean == "customer":
-                rec_cust_clean = ""
-            if rec_cust_clean == c_req_clean:
-                req_nums = sorted([f"{i.number}:{i.count}:{i.type}" for i in req.items])
-                rec_nums = sorted([f"{i.number}:{i.count}:{i.type}" for i in recent_same_ticket.items])
-                if req_nums == rec_nums:
-                    return format_ticket(recent_same_ticket)
+        # ── DUPLICATE / RETRY IDEMPOTENCY GUARD (3-Second Window for legacy requests without idempotencyKey) ──
+        if not idem_key:
+            c_req_clean = (req.customerName or "").strip().lower()
+            if c_req_clean == "customer":
+                c_req_clean = ""
+
+            recent_same_ticket = db.query(Ticket).options(joinedload(Ticket.items)).filter(
+                Ticket.user_id == user.id,
+                Ticket.game_slot == req.gameSlot,
+                Ticket.total_amount == req.totalAmount,
+                Ticket.placed_at >= (now_ist.astimezone(timezone.utc) - timedelta(seconds=3))
+            ).first()
+            if recent_same_ticket and len(recent_same_ticket.items) == len(req.items):
+                rec_cust_clean = (recent_same_ticket.customer_name or "").strip().lower()
+                if rec_cust_clean == "customer":
+                    rec_cust_clean = ""
+                if rec_cust_clean == c_req_clean:
+                    req_nums = sorted([f"{i.number}:{i.count}:{i.type}" for i in req.items])
+                    rec_nums = sorted([f"{i.number}:{i.count}:{i.type}" for i in recent_same_ticket.items])
+                    if req_nums == rec_nums:
+                        return format_ticket(recent_same_ticket)
 
 
         # Authoritative calculation of financial values
@@ -390,6 +401,7 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
                     status=status_val,
                     win_amount=win_val,
                     placed_at=placed_at_dt,
+                    idempotency_key=idem_key,
                 )
                 db.add(new_ticket)
 
@@ -418,6 +430,13 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
                 return formatted
             except Exception as exc:
                 db.rollback()
+                if idem_key and ("unique" in str(exc).lower() or "integrity" in str(exc).lower() or "idempotency" in str(exc).lower()):
+                    existing_idem = db.query(Ticket).options(joinedload(Ticket.items)).filter(
+                        Ticket.idempotency_key == idem_key,
+                        Ticket.user_id == user.id,
+                    ).first()
+                    if existing_idem:
+                        return format_ticket(existing_idem)
                 if attempt < max_retries - 1 and ("unique" in str(exc).lower() or "integrity" in str(exc).lower() or "primary" in str(exc).lower()):
                     continue
                 raise exc
