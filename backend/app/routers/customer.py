@@ -214,7 +214,7 @@ def get_game_status():
 @router.get("/results/today")
 def get_today_results(date: Optional[str] = None, db: Session = Depends(get_db)):
     today_str = date.strip() if date and date.strip() else get_business_date()
-    results = db.query(GameResult).filter(GameResult.date == today_str).all()
+    results = db.query(GameResult).filter(GameResult.date == today_str).order_by(GameResult.published_at.asc()).all()
     out = {}
     for r in results:
         norm_slot = normalize_slot_name(r.game_slot)
@@ -228,7 +228,7 @@ def get_today_results(date: Optional[str] = None, db: Session = Depends(get_db))
 @router.get("/results/by-date")
 def get_results_by_date(date: Optional[str] = None, db: Session = Depends(get_db)):
     target_date = date.strip() if date and date.strip() else get_business_date()
-    results = db.query(GameResult).filter(GameResult.date == target_date).all()
+    results = db.query(GameResult).filter(GameResult.date == target_date).order_by(GameResult.published_at.asc()).all()
     out = {}
     for r in results:
         norm_slot = normalize_slot_name(r.game_slot)
@@ -567,7 +567,7 @@ def submit_issue(req: IssueCreateSchema, current_user: User = Depends(get_curren
     user = current_user
 
     new_issue = IssueTicket(
-        id=f"ISS_{int(datetime.now().timestamp() * 1000) % 900000 + 100000}",
+        id=f"ISS_{uuid.uuid4().hex[:10].upper()}",
         user_id=user.id,
         user_name=user.name,
         user_email=user.email,

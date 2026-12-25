@@ -74,11 +74,14 @@ def ensure_schema_compatibility():
                 if t_cols and "idempotency_key" not in t_cols:
                     conn.execute(text("ALTER TABLE tickets ADD COLUMN idempotency_key VARCHAR"))
                     conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_tickets_idempotency_key ON tickets (idempotency_key)"))
+                if cols:
+                    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_game_results_date_slot_idx ON game_results (date, game_slot)"))
             elif engine.dialect.name == "postgresql":
                 conn.execute(text("ALTER TABLE game_results ADD COLUMN IF NOT EXISTS published_at_1st TIMESTAMP WITH TIME ZONE"))
                 conn.execute(text("ALTER TABLE game_results ADD COLUMN IF NOT EXISTS published_at_other TIMESTAMP WITH TIME ZONE"))
                 conn.execute(text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR"))
                 conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_tickets_idempotency_key ON tickets (idempotency_key)"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_game_results_date_slot_idx ON game_results (date, game_slot)"))
     except Exception as schema_err:
         logger.warning(f"[DB Init] Schema compatibility check failed: {schema_err}", exc_info=True)
 

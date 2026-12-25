@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.database import get_db
 from app.core.security import get_current_admin, get_password_hash
@@ -21,6 +22,7 @@ from app.core.game_rules import evaluate_ticket_items, get_flat_compliments
 from app.core.game_timing import (
     get_ist_now,
     get_business_date,
+    get_ist_day_utc_bounds,
     is_game_result_publishable,
     normalize_slot_name,
     IST_TZ,
@@ -229,13 +231,8 @@ def publish_results(req: GameResultPublishSchema, admin_user: User = Depends(get
     compliments_json = json.dumps(req.compliments or [])
 
     try:
-        # Check if result already exists for slot on target date
+        # Check if result already exists for slot on target date (retry once on concurrent unique insert race)
         norm_target_slot = normalize_slot_name(req.gameSlot)
-        existing = db.query(GameResult).filter(
-            GameResult.date == target_date,
-            (GameResult.game_slot == req.gameSlot) | (GameResult.game_slot == norm_target_slot)
-        ).first()
-
         p1 = (req.prize1 or "").strip()
         p2 = (req.prize2 or "").strip()
         p3 = (req.prize3 or "").strip()
@@ -244,66 +241,84 @@ def publish_results(req: GameResultPublishSchema, admin_user: User = Depends(get
         p6 = (req.prize6 or "").strip()
         now_utc = datetime.now(timezone.utc)
         target_section = (req.targetSection or "").strip().upper()
+        target_res = None
 
-        if existing:
-            existing.game_slot = norm_target_slot
-            if p1:
-                existing.prize1 = p1
-            if p2:
-                existing.prize2 = p2
-            if p3:
-                existing.prize3 = p3
-            if p4:
-                existing.prize4 = p4
-            if p5:
-                existing.prize5 = p5
-            if p6:
-                existing.prize6 = p6
-            if req.compliments and len(req.compliments) > 0:
-                existing.compliments_json = compliments_json
+        for attempt in range(2):
+            existing = db.query(GameResult).filter(
+                GameResult.date == target_date,
+                (GameResult.game_slot == req.gameSlot) | (GameResult.game_slot == norm_target_slot)
+            ).first()
 
-            existing.published_at = now_utc
+            if existing:
+                existing.game_slot = norm_target_slot
+                if p1:
+                    existing.prize1 = p1
+                if p2:
+                    existing.prize2 = p2
+                if p3:
+                    existing.prize3 = p3
+                if p4:
+                    existing.prize4 = p4
+                if p5:
+                    existing.prize5 = p5
+                if p6:
+                    existing.prize6 = p6
+                if req.compliments and len(req.compliments) > 0:
+                    existing.compliments_json = compliments_json
 
-            if target_section == "1ST":
-                existing.published_at_1st = now_utc
-            elif target_section == "OTHER":
-                existing.published_at_other = now_utc
-            else:
-                if p1 and not existing.published_at_1st:
+                existing.published_at = now_utc
+
+                if target_section == "1ST":
                     existing.published_at_1st = now_utc
-                if (p2 or p3 or p4 or p5 or (req.compliments and len(req.compliments) > 0)) and not existing.published_at_other:
+                elif target_section == "OTHER":
                     existing.published_at_other = now_utc
+                else:
+                    if p1 and not existing.published_at_1st:
+                        existing.published_at_1st = now_utc
+                    if (p2 or p3 or p4 or p5 or (req.compliments and len(req.compliments) > 0)) and not existing.published_at_other:
+                        existing.published_at_other = now_utc
 
-            target_res = existing
-        else:
-            pub_1st = now_utc if (target_section == "1ST" or p1) else None
-            pub_other = now_utc if (target_section == "OTHER" or p2 or p3 or p4 or p5 or (req.compliments and len(req.compliments) > 0)) else None
+                target_res = existing
+            else:
+                pub_1st = now_utc if (target_section == "1ST" or p1) else None
+                pub_other = now_utc if (target_section == "OTHER" or p2 or p3 or p4 or p5 or (req.compliments and len(req.compliments) > 0)) else None
 
-            target_res = GameResult(
-                id=f"res_{int(datetime.now().timestamp() * 1000)}",
-                date=target_date,
-                game_slot=norm_target_slot,
-                prize1=p1,
-                prize2=p2,
-                prize3=p3,
-                prize4=p4,
-                prize5=p5,
-                prize6=p6,
-                compliments_json=compliments_json,
-                published_at=now_utc,
-                published_at_1st=pub_1st,
-                published_at_other=pub_other,
-            )
-            db.add(target_res)
+                target_res = GameResult(
+                    id=f"res_{uuid.uuid4().hex[:16]}",
+                    date=target_date,
+                    game_slot=norm_target_slot,
+                    prize1=p1,
+                    prize2=p2,
+                    prize3=p3,
+                    prize4=p4,
+                    prize5=p5,
+                    prize6=p6,
+                    compliments_json=compliments_json,
+                    published_at=now_utc,
+                    published_at_1st=pub_1st,
+                    published_at_other=pub_other,
+                )
+                db.add(target_res)
 
-        db.flush()
+            try:
+                db.flush()
+                break
+            except IntegrityError:
+                db.rollback()
+                if attempt == 0:
+                    logger.info(f"[Result Publish Race] Retrying upsert for date={target_date} slot={norm_target_slot}")
+                    continue
+                raise
 
-        # Automatically calculate winners and update all tickets for this exact slot
+        # Automatically calculate winners and update tickets for this exact slot and IST business date
+        start_utc, end_utc = get_ist_day_utc_bounds(target_date)
         all_tickets = (
             db.query(Ticket)
             .options(selectinload(Ticket.items))
             .filter(
-                (Ticket.game_slot == req.gameSlot) | (Ticket.game_slot == norm_target_slot)
+                Ticket.placed_at >= start_utc,
+                Ticket.placed_at < end_utc,
+                (Ticket.game_slot == req.gameSlot) | (Ticket.game_slot == norm_target_slot),
             )
             .all()
         )
@@ -636,10 +651,12 @@ def get_reports(
     target_date = date.strip() if date and date.strip() else get_business_date()
     norm_slot = normalize_slot_name(game_slot) if game_slot and game_slot != "ALL" else None
 
-    # Fetch all tickets with items and user
+    # Fetch only tickets within the target IST business date bounds
+    start_utc, end_utc = get_ist_day_utc_bounds(target_date)
     tickets = (
         db.query(Ticket)
         .options(selectinload(Ticket.items), selectinload(Ticket.user))
+        .filter(Ticket.placed_at >= start_utc, Ticket.placed_at < end_utc)
         .all()
     )
 

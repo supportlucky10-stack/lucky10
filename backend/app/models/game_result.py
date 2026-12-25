@@ -28,4 +28,5 @@ class GameResult(Base):
 
     __table_args__ = (
         Index("ix_game_results_date_slot", "date", "game_slot"),
+        Index("uq_game_results_date_slot_idx", "date", "game_slot", unique=True),
     )

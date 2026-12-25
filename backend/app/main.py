@@ -106,17 +106,23 @@ app.include_router(admin.router)
 
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)):
-    db_status = "connected"
     try:
         db.execute(text("SELECT 1"))
+        return {
+            "message": "Lucky10 Backend OK",
+            "status": "active",
+            "database": "connected",
+        }
     except Exception as e:
         logger.error(f"[Lucky10 Health Check DB Error]: {e}")
-        db_status = "disconnected"
-    return {
-        "message": "Lucky10 Backend OK",
-        "status": "active",
-        "database": db_status,
-    }
+        return JSONResponse(
+            status_code=503,
+            content={
+                "message": "Lucky10 Backend Degraded",
+                "status": "degraded",
+                "database": "disconnected",
+            },
+        )
 
 @app.get("/")
 def root(db: Session = Depends(get_db)):
