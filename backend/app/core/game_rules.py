@@ -37,7 +37,7 @@ def evaluate_bet_item(
     Evaluates a single bet item against a game result.
     
     Category A (1st Prize ONLY):
-      - 1 Digit (A, B, C): matches position of 1st Prize. Rate: ₹180 -> ₹500 (unitPrice ₹12, count * 500 / 15)
+      - 1 Digit (A, B, C): matches position of 1st Prize. Payout: count * ₹100 (unitPrice ₹12)
       - 2 Digit (AB, BC, AC): matches pair of 1st Prize. Rate: ₹10 -> ₹700 (70x multiplier)
       - Box (Shuffle): matches permutations of 1st Prize ONLY:
         * Straight (3 unique, exact match): ₹3,000 per ₹10 count (300x)

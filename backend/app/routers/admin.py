@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
@@ -27,6 +28,7 @@ from app.core.game_timing import (
 from app.core.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Domain"])
+logger = logging.getLogger("lucky10.admin")
 
 @router.get("/users")
 def get_all_users(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
@@ -319,8 +321,11 @@ def publish_results(req: GameResultPublishSchema, admin_user: User = Depends(get
                         calculated_win = evaluate_ticket_win(tkt, target_res)
                         tkt.win_amount = calculated_win
                         tkt.status = "WON" if calculated_win > 0 else "LOST"
-                    except Exception:
-                        pass
+                    except Exception as eval_err:
+                        logger.error(
+                            f"[Result Settlement Error] ticket={tkt.id} slot={norm_target_slot} date={target_date}: {eval_err}",
+                            exc_info=True,
+                        )
 
         db.commit()
         db.refresh(target_res)
@@ -945,59 +950,6 @@ def update_admin_maintenance_status(req: MaintenanceSettingUpdate, admin_user: U
     })
     return {"isEnabled": False, "message": "Server is running normally."}
 
-
-@router.get("/login-logs")
-def get_admin_login_logs(admin_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
-    logs = db.query(LoginLog).order_by(LoginLog.created_at.desc()).limit(100).all()
-    log_items = []
-    for log in logs:
-        dt = log.created_at
-        if dt and dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        dt_ist = dt.astimezone(IST_TZ) if dt else None
-        log_items.append({
-            "id": log.id,
-            "username": log.username,
-            "role": log.role,
-            "status": log.status,
-            "ipAddress": log.ip_address or "unknown",
-            "deviceInfo": log.device_info or "Unknown Device",
-            "userAgent": log.user_agent or "",
-            "createdAt": dt_ist.strftime("%d/%m/%Y %I:%M:%S %p") if dt_ist else "",
-        })
-
-    all_users = db.query(User).order_by(User.role.asc(), User.name.asc()).all()
-    user_map = {str(u.id): u for u in all_users}
-
-    online_users = []
-    for uid, conns in list(ws_manager.user_connections.items()):
-        if not conns:
-            continue
-        u = user_map.get(str(uid))
-        online_users.append({
-            "id": str(uid),
-            "name": u.name if u else str(uid),
-            "username": u.username if u else str(uid),
-            "role": (u.role.value if hasattr(u.role, "value") else str(u.role)) if u else "UNKNOWN",
-            "deviceCount": len(conns),
-        })
-
-    accounts = [
-        {
-            "id": u.id,
-            "name": u.name,
-            "username": u.username,
-            "role": u.role.value if hasattr(u.role, "value") else str(u.role),
-            "isActive": u.is_active if hasattr(u, "is_active") and u.is_active is not None else True,
-        }
-        for u in all_users
-    ]
-
-    return {
-        "logs": log_items,
-        "onlineUsers": online_users,
-        "accounts": accounts,
-    }
 
 
 
