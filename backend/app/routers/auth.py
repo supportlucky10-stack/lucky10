@@ -71,7 +71,7 @@ def register_customer(req: RegisterRequest, request: Request, db: Session = Depe
         raise HTTPException(status_code=400, detail="An account with this email/username already exists")
 
     new_user = User(
-        id=f"user_{int(datetime.now().timestamp() * 1000)}",
+        id=f"user_{uuid.uuid4().hex[:12]}",
         name=name_clean,
         email=email_clean,
         username=username_clean,
