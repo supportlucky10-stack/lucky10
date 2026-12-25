@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { MobileContainer } from './components/MobileContainer';
 import { InstallPromptModal } from './components/InstallPromptModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 // Customer View Imports
 import { UserSignInView } from './views/customer/UserSignInView';
@@ -245,9 +246,11 @@ const ViewRouter: React.FC = () => {
 
 export function App() {
   return (
-    <AppProvider>
-      <ViewRouter />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <ViewRouter />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 

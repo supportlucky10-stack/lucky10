@@ -93,7 +93,7 @@ export const getBusinessDateIST = (): string => {
  * Checks if billing for a game slot is OPEN in Asia/Kolkata (IST).
  * Cutoffs:
  * - 1 PM Game: OPEN until 12:58:59 PM (Cutoff at 12:59:00 PM)
- * - 3 PM Game: OPEN until 2:58:59 PM (Cutoff at 2:59:00 PM)
+ * - 3 PM Game: OPEN until 3:02:59 PM (Cutoff at 3:03:00 PM)
  * - 6 PM Game: OPEN until 5:58:59 PM (Cutoff at 5:59:00 PM)
  * - 8 PM Game: OPEN until 7:58:59 PM (Cutoff at 7:59:00 PM)
  */

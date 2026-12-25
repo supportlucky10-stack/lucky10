@@ -1,7 +1,10 @@
+import logging
 import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from app.core.config import settings, sanitize_db_url
+
+logger = logging.getLogger("lucky10.db")
 
 db_url = settings.DATABASE_URL
 connect_args = {}
@@ -47,7 +50,6 @@ if db_url.startswith("sqlite"):
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA synchronous=NORMAL")
-            cursor.execute("PRAGMA busy_timeout=5000")
             cursor.execute("PRAGMA busy_timeout=10000")
             cursor.close()
         except Exception:
@@ -77,8 +79,8 @@ def ensure_schema_compatibility():
                 conn.execute(text("ALTER TABLE game_results ADD COLUMN IF NOT EXISTS published_at_other TIMESTAMP WITH TIME ZONE"))
                 conn.execute(text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR"))
                 conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_tickets_idempotency_key ON tickets (idempotency_key)"))
-    except Exception:
-        pass
+    except Exception as schema_err:
+        logger.warning(f"[DB Init] Schema compatibility check failed: {schema_err}", exc_info=True)
 
 ensure_schema_compatibility()
 

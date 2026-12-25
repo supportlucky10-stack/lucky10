@@ -1,3 +1,4 @@
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
@@ -19,6 +20,7 @@ from app.schemas.auth import LoginRequest, RegisterRequest, Token
 from app.schemas.user import UserAccountResponse
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+logger = logging.getLogger("lucky10.auth")
 
 def safe_format_dt(val, fmt="%Y-%m-%d") -> str:
     if not val:
@@ -190,7 +192,8 @@ def _record_login(request: Request, username: str, role: str, status_label: str)
         )
         log_db.add(entry)
         log_db.commit()
-    except Exception:
+    except Exception as log_err:
+        logger.warning(f"[LoginLog] Failed to record login event for user={username}: {log_err}", exc_info=True)
         try:
             if log_db:
                 log_db.rollback()
