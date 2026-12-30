@@ -29,13 +29,33 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": "An internal server error occurred."}
     )
 
-# Configure CORS to permit all frontend origins (Vercel, custom domains, localhost)
-raw_origins = [o.strip().rstrip('/') for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
+# Configure strict CORS allowlist (never combine allow_credentials=True with an open wildcard regex)
+_DEFAULT_PROD_ORIGINS = [
+    "https://lucky10.vercel.app",
+    "https://lucky10steel.vercel.app",
+    "https://www.leorafashion.store",
+    "https://leorafashion.store",
+]
+_DEFAULT_DEV_ORIGINS = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+]
+raw_origins = [
+    o.strip().rstrip("/")
+    for o in settings.ALLOWED_ORIGINS.split(",")
+    if o.strip() and o.strip() != "*"
+]
+if not raw_origins:
+    raw_origins = list(_DEFAULT_PROD_ORIGINS)
+if settings.ENVIRONMENT.lower() not in ("production", "prod"):
+    for dev_origin in _DEFAULT_DEV_ORIGINS:
+        if dev_origin not in raw_origins:
+            raw_origins.append(dev_origin)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://.*",
-    allow_origins=raw_origins if raw_origins and "*" not in raw_origins else [],
+    allow_origins=raw_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

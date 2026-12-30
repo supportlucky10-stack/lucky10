@@ -130,3 +130,23 @@ def test_admin_user_routes_require_exact_user_id(client, test_admin_user, test_c
     )
     assert by_id.status_code == 200
     assert by_id.json()["isActive"] is False
+
+
+def test_cors_allows_configured_origin_and_blocks_unknown_origin(client):
+    allowed = client.get(
+        "/api/health",
+        headers={"Origin": "https://www.leorafashion.store"},
+    )
+    assert allowed.headers.get("access-control-allow-origin") == "https://www.leorafashion.store"
+
+    allowed_vercel = client.get(
+        "/api/health",
+        headers={"Origin": "https://lucky10steel.vercel.app"},
+    )
+    assert allowed_vercel.headers.get("access-control-allow-origin") == "https://lucky10steel.vercel.app"
+
+    blocked = client.get(
+        "/api/health",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert blocked.headers.get("access-control-allow-origin") is None
