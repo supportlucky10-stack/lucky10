@@ -132,7 +132,7 @@ def test_admin_user_routes_require_exact_user_id(client, test_admin_user, test_c
     assert by_id.json()["isActive"] is False
 
 
-def test_cors_allows_configured_origin(client):
+def test_cors_allows_configured_and_team_preview_origins_only(client):
     allowed = client.get(
         "/api/health",
         headers={"Origin": "https://www.leorafashion.store"},
@@ -144,3 +144,24 @@ def test_cors_allows_configured_origin(client):
         headers={"Origin": "https://lucky10steel.vercel.app"},
     )
     assert allowed_vercel.headers.get("access-control-allow-origin") == "https://lucky10steel.vercel.app"
+
+    allowed_preview = client.get(
+        "/api/health",
+        headers={"Origin": "https://lucky10-2bxgs9yuu-supportlucky10-8952s-projects.vercel.app"},
+    )
+    assert (
+        allowed_preview.headers.get("access-control-allow-origin")
+        == "https://lucky10-2bxgs9yuu-supportlucky10-8952s-projects.vercel.app"
+    )
+
+    blocked_evil = client.get(
+        "/api/health",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert blocked_evil.headers.get("access-control-allow-origin") is None
+
+    blocked_other_vercel = client.get(
+        "/api/health",
+        headers={"Origin": "https://other-app.vercel.app"},
+    )
+    assert blocked_other_vercel.headers.get("access-control-allow-origin") is None
