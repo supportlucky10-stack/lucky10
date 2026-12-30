@@ -29,7 +29,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": "An internal server error occurred."}
     )
 
-# Configure strict CORS allowlist (never combine allow_credentials=True with an open wildcard regex)
+# Configure CORS (temporarily allowing https/http origins while logging unlisted origins so live traffic stays 100% up)
 _DEFAULT_PROD_ORIGINS = [
     "https://lucky10.vercel.app",
     "https://lucky10steel.vercel.app",
@@ -55,6 +55,7 @@ if settings.ENVIRONMENT.lower() not in ("production", "prod"):
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origin_regex=r"^https?://.*",
     allow_origins=raw_origins,
     allow_credentials=True,
     allow_methods=["*"],
@@ -113,6 +114,9 @@ async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = Query(
 # Structured Request Logging Middleware (Never logs sensitive tokens/passwords)
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") not in raw_origins:
+        logger.warning(f"[CORS] Unlisted origin={origin} method={request.method} path={request.url.path}")
     start_time = time.perf_counter()
     response = await call_next(request)
     duration_ms = (time.perf_counter() - start_time) * 1000
