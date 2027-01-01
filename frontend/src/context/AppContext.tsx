@@ -208,6 +208,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     message: 'Server is currently under maintenance. Please try again later.',
   });
   const [taken3DigitNumbers, setTaken3DigitNumbers] = useState<Record<string, string[]>>({});
+  const [globalNumberCounts, setGlobalNumberCounts] = useState<Record<string, Record<string, number>>>({});
 
 
   const isSavingTicketRef = useRef(false);
@@ -221,10 +222,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     betSlipIdempotencyKeyRef.current = null;
   }, [betSlip, activeGameSlot]);
-  const placedCountCacheRef = useRef<{
-    cacheKey: string;
-    countsMap: Map<string, number>;
-  }>({ cacheKey: '', countsMap: new Map() });
 
   const dedupeTickets = (list: PlacedTicket[]): PlacedTicket[] => {
     const seen = new Set<string>();
@@ -455,6 +452,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (lims.taken3DigitNumbers) {
               setTaken3DigitNumbers(lims.taken3DigitNumbers);
             }
+            if (lims.globalNumberCounts) {
+              setGlobalNumberCounts(lims.globalNumberCounts);
+            }
           }
         } catch {}
       }
@@ -569,6 +569,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
             if (lims.taken3DigitNumbers) {
               setTaken3DigitNumbers(lims.taken3DigitNumbers);
+            }
+            if (lims.globalNumberCounts) {
+              setGlobalNumberCounts(lims.globalNumberCounts);
             }
           }
         } catch {}
@@ -733,6 +736,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     if (lims.globalLimit) setGlobalLimitRule(lims.globalLimit);
                     if (lims.maintenance) setMaintenanceState(lims.maintenance);
                     if (lims.taken3DigitNumbers) setTaken3DigitNumbers(lims.taken3DigitNumbers);
+                    if (lims.globalNumberCounts) setGlobalNumberCounts(lims.globalNumberCounts);
                   }
                 }).catch(() => {});
                 break;
@@ -1012,6 +1016,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPlacedTickets([]);
     setAgencyNumberLimits([]);
     setBlockedNumbers([]);
+    setGlobalNumberCounts({});
     setActiveGameSlot(getDefaultBillingSlot());
     addToast('Logged out successfully', 'info');
     if (currentView.startsWith('ADMIN_')) {
@@ -1027,7 +1032,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     slot: GameSlot,
     number: string,
     newCount: number,
-    betType?: string,
+    _betType?: string,
     _customerName?: string,
     skipBetSlip: boolean = false
   ): { ok: boolean; reason?: string; type?: 'BLOCKED' | 'OVERLOADED' } => {
@@ -1036,21 +1041,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const fullNum = number.trim();
     const todayStr = getBusinessDateIST();
 
-    const normType = (t?: string) => {
-      if (!t) return '';
-      const upper = t.toUpperCase();
-      if (upper === 'SUPER' || upper === 'DIRECT') return 'DIRECT';
-      if (upper === 'BOX' || upper === 'SHUFFLE') return 'BOX';
-      return upper;
+    const matchesRuleNum = (ruleNum: string, candidateFull: string, candidateClean: string): boolean => {
+      const rn = (ruleNum || '').trim();
+      if (!rn) return false;
+      if (rn.includes(':')) return rn === candidateFull;
+      return rn === candidateClean || rn === candidateFull;
     };
-    const targetType = normType(betType);
 
     // 1. Check if number is blocked globally or for this slot
     const isBlocked = blockedNumbers.some((b) => {
-      const bNum = b.number.trim();
-      const numMatches = bNum === cleanNum || bNum === fullNum || bNum === rawNum.trim();
       const slotMatches = b.gameSlot === 'ALL' || b.gameSlot === slot;
-      return numMatches && slotMatches;
+      return slotMatches && matchesRuleNum(b.number, fullNum, cleanNum);
     });
 
     if (isBlocked) {
@@ -1061,95 +1062,101 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    // Calculate existing count already placed today for this number AND specific bet type in this slot across this agency.
-    // Optimized with a lookup cache so validating long bills (50-200+ items) runs in O(1) per item instead of O(N*M).
-    const cacheKey = `${todayStr}|${slot}|${agencyIdOrName}|${placedTickets.length}`;
-    let countsMap: Map<string, number>;
-    if (placedCountCacheRef.current.cacheKey === cacheKey) {
-      countsMap = placedCountCacheRef.current.countsMap;
-    } else {
-      countsMap = new Map();
-      const normAgency = agencyIdOrName ? agencyIdOrName.toLowerCase() : '';
-      for (let i = 0; i < placedTickets.length; i++) {
-        const t = placedTickets[i];
-        if (t.gameSlot !== slot) continue;
-        const tDate = t.placedAt ? extractDateStr(t.placedAt) : todayStr;
-        if (tDate !== todayStr) continue;
-        if (normAgency && normAgency !== 'all') {
-          const tUser = (t.userId || '').toLowerCase();
-          const tAgency = ((t as any).agencyName || '').toLowerCase();
-          const tUName = ((t as any).userName || '').toLowerCase();
-          if (tUser !== normAgency && tAgency !== normAgency && tUName !== normAgency) {
-            continue;
-          }
-        }
-        for (let j = 0; j < t.items.length; j++) {
-          const it = t.items[j];
-          const itRaw = (it.number || '').trim();
-          const itClean = itRaw.includes(':') ? itRaw.split(':')[1].trim() : itRaw;
-          const itType = normType(it.type);
-          const c = it.count || 1;
-
-          const k1 = `${itRaw}_${itType}`;
-          const k2 = `${itClean}_${itType}`;
-          const k3 = `${itRaw}_`;
-          const k4 = `${itClean}_`;
-          countsMap.set(k1, (countsMap.get(k1) || 0) + c);
-          if (k2 !== k1) countsMap.set(k2, (countsMap.get(k2) || 0) + c);
-          countsMap.set(k3, (countsMap.get(k3) || 0) + c);
-          if (k4 !== k3) countsMap.set(k4, (countsMap.get(k4) || 0) + c);
+    // Calculate fresh combined DIRECT + BOX counts placed today for this agency & slot
+    const countsMap = new Map<string, number>();
+    const normAgency = agencyIdOrName ? agencyIdOrName.toLowerCase() : '';
+    for (let i = 0; i < placedTickets.length; i++) {
+      const t = placedTickets[i];
+      if (t.gameSlot !== slot) continue;
+      const tDate = t.placedAt ? extractDateStr(t.placedAt) : todayStr;
+      if (tDate !== todayStr) continue;
+      if (normAgency && normAgency !== 'all') {
+        const tUser = (t.userId || '').toLowerCase();
+        const tAgency = ((t as any).agencyName || '').toLowerCase();
+        const tUName = ((t as any).userName || '').toLowerCase();
+        if (tUser !== normAgency && tAgency !== normAgency && tUName !== normAgency) {
+          continue;
         }
       }
-      placedCountCacheRef.current = { cacheKey, countsMap };
+      for (let j = 0; j < t.items.length; j++) {
+        const it = t.items[j];
+        const itRaw = (it.number || '').trim();
+        if (!itRaw) continue;
+        const itClean = itRaw.includes(':') ? itRaw.split(':')[1].trim() : itRaw;
+        const c = it.count || 1;
+        countsMap.set(itRaw, (countsMap.get(itRaw) || 0) + c);
+        if (itClean !== itRaw) {
+          countsMap.set(itClean, (countsMap.get(itClean) || 0) + c);
+        }
+      }
     }
 
-    let currentAgencyPlacedCount = countsMap.get(`${fullNum}_${targetType}`) ??
-                                   countsMap.get(`${rawNum}_${targetType}`) ??
-                                   0;
-
-    // ALSO count how much of this number is in the CURRENT unsubmitted staging betSlip (if not skipped)
-    if (!skipBetSlip && betSlip.length > 0) {
+    const getStagedCount = (ruleNum: string): number => {
+      if (skipBetSlip || betSlip.length === 0) return 0;
+      let total = 0;
       for (let i = 0; i < betSlip.length; i++) {
         const it = betSlip[i];
         const itRaw = (it.number || '').trim();
-        const itType = normType(it.type);
-        const matchesNum = itRaw === fullNum || itRaw === rawNum;
-        const matchesType = !targetType || !itType || itType === targetType;
-        if (matchesNum && matchesType) {
-          currentAgencyPlacedCount += it.count || 1;
+        const itClean = itRaw.includes(':') ? itRaw.split(':')[1].trim() : itRaw;
+        if (matchesRuleNum(ruleNum, itRaw, itClean)) {
+          total += it.count || 1;
+        }
+      }
+      return total;
+    };
+
+    const slotGlobalCounts = globalNumberCounts[slot] || {};
+
+    // 2. Check ALL matching Agency Limits (both 'ALL' shared pool and agency-specific limits)
+    for (let i = 0; i < agencyNumberLimits.length; i++) {
+      const l = agencyNumberLimits[i];
+      const matchesSlot = l.gameSlot === 'ALL' || l.gameSlot === slot;
+      if (!matchesSlot || !matchesRuleNum(l.number, fullNum, cleanNum)) continue;
+
+      const isAllAgencies = (l.agencyId || '').trim().toUpperCase() === 'ALL';
+      const matchesOwnAgency =
+        !agencyIdOrName ||
+        agencyIdOrName === 'ALL' ||
+        l.agencyId === agencyIdOrName ||
+        (l.agencyName && l.agencyName.toLowerCase() === agencyIdOrName.toLowerCase());
+
+      if (!isAllAgencies && !matchesOwnAgency) continue;
+
+      const lookupKey = (l.number || '').trim();
+      const ownPlaced = countsMap.get(lookupKey) || 0;
+      const staged = getStagedCount(lookupKey);
+
+      if (isAllAgencies) {
+        const serverGlobal = slotGlobalCounts[lookupKey] || 0;
+        const effectiveAllPlaced = Math.max(ownPlaced, serverGlobal);
+        if (effectiveAllPlaced + staged + newCount > l.maxCount) {
+          return {
+            ok: false,
+            reason: 'Number Overloaded! Not in Booked.',
+            type: 'OVERLOADED',
+          };
+        }
+      } else {
+        if (ownPlaced + staged + newCount > l.maxCount) {
+          return {
+            ok: false,
+            reason: 'Number Overloaded! Not in Booked.',
+            type: 'OVERLOADED',
+          };
         }
       }
     }
 
-    // 2. Check Agency-Specific Limit (Option 1: Limit Count)
-    const specificLimit = agencyNumberLimits.find((l) => {
-      const matchesAgency =
-        !agencyIdOrName ||
-        agencyIdOrName === 'ALL' ||
-        l.agencyId === 'ALL' ||
-        l.agencyId === agencyIdOrName ||
-        (l.agencyName && l.agencyName.toLowerCase() === agencyIdOrName.toLowerCase());
-      const lNum = l.number.trim();
-      const matchesNum = lNum === cleanNum || lNum === fullNum || lNum === rawNum.trim();
-      const matchesSlot = l.gameSlot === 'ALL' || l.gameSlot === slot;
-      return matchesAgency && matchesNum && matchesSlot;
-    });
-
-    if (specificLimit) {
-      if (currentAgencyPlacedCount + newCount > specificLimit.maxCount) {
-        return {
-          ok: false,
-          reason: 'Number Overloaded! Not in Booked.',
-          type: 'OVERLOADED',
-        };
-      }
-    }
-
-    // 3. Check Global Limit ("Limit All")
+    // 3. Check Global Limit ("Limit All") — combined across ALL agencies and DIRECT + BOX
     if (globalLimitRule && globalLimitRule.isEnabled) {
       const appliesToSlot = globalLimitRule.gameSlot === 'ALL' || globalLimitRule.gameSlot === slot;
       if (appliesToSlot) {
-        if (currentAgencyPlacedCount + newCount > globalLimitRule.defaultMaxCount) {
+        const globalKey = cleanNum || fullNum;
+        const ownPlaced = countsMap.get(globalKey) || 0;
+        const serverGlobal = slotGlobalCounts[globalKey] || 0;
+        const effectiveGlobalPlaced = Math.max(ownPlaced, serverGlobal);
+        const staged = getStagedCount(globalKey);
+        if (effectiveGlobalPlaced + staged + newCount > globalLimitRule.defaultMaxCount) {
           return {
             ok: false,
             reason: 'Number Overloaded! Not in Booked.',
@@ -1284,23 +1291,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let blockedCount = 0;
     let overloadedCount = 0;
 
-    // Track staged counts per distinct (number + type) key in this batch
+    // Track combined staged counts per number (DIRECT + BOX combined) in this batch
     const batchCounts: Record<string, number> = {};
 
     for (const item of items) {
       const numToTest = item.number.trim();
-      const normType = (item.type || '').toUpperCase() === 'SUPER' || (item.type || '').toUpperCase() === 'DIRECT' ? 'DIRECT' : ((item.type || '').toUpperCase() === 'BOX' || (item.type || '').toUpperCase() === 'SHUFFLE' ? 'BOX' : item.type);
-      const key = `${numToTest}_${normType}`;
-      const currentBatchCount = batchCounts[key] || 0;
+      const cleanKey = numToTest.includes(':') ? numToTest.split(':')[1].trim() : numToTest;
+      const currentBatchCount = Math.max(batchCounts[numToTest] || 0, batchCounts[cleanKey] || 0);
       const validation = checkBetEligibility(agencyId, activeGameSlot, numToTest, item.count + currentBatchCount, item.type, customerName);
       if (!validation.ok) {
         if (validation.type === 'BLOCKED') blockedCount++;
         else overloadedCount++;
-        const cleanFailNum = numToTest.includes(':') ? numToTest.split(':')[1].trim() : numToTest;
+        const cleanFailNum = cleanKey;
         if (!failedNumbers.includes(cleanFailNum)) failedNumbers.push(cleanFailNum);
         continue;
       }
-      batchCounts[key] = currentBatchCount + item.count;
+      batchCounts[numToTest] = (batchCounts[numToTest] || 0) + item.count;
+      if (cleanKey !== numToTest) {
+        batchCounts[cleanKey] = (batchCounts[cleanKey] || 0) + item.count;
+      }
       const id = `bet_${Date.now()}_${Math.random().toString(36).substr(2, 4)}_${validItems.length}`;
       validItems.push({ ...item, id });
     }
@@ -1336,19 +1345,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const agencyId = currentUser?.id || currentUser?.username || '';
       const cleanCustName = (customerName && customerName.trim() && customerName.trim().toLowerCase() !== 'customer') ? customerName.trim() : '';
 
-      const betSlipCountByKey: Record<string, { num: string; type: string; count: number }> = {};
+      const betSlipCountByNum: Record<string, { num: string; count: number }> = {};
       for (const item of betSlip) {
         const rawNum = item.number.trim();
-        const normType = (item.type || '').toUpperCase() === 'SUPER' || (item.type || '').toUpperCase() === 'DIRECT' ? 'DIRECT' : ((item.type || '').toUpperCase() === 'BOX' || (item.type || '').toUpperCase() === 'SHUFFLE' ? 'BOX' : item.type);
-        const key = `${rawNum}_${normType}`;
-        if (!betSlipCountByKey[key]) {
-          betSlipCountByKey[key] = { num: rawNum, type: item.type || '', count: 0 };
+        const cleanKey = rawNum.includes(':') ? rawNum.split(':')[1].trim() : rawNum;
+        if (!betSlipCountByNum[cleanKey]) {
+          betSlipCountByNum[cleanKey] = { num: cleanKey, count: 0 };
         }
-        betSlipCountByKey[key].count += item.count;
+        betSlipCountByNum[cleanKey].count += item.count;
+        if (rawNum !== cleanKey) {
+          if (!betSlipCountByNum[rawNum]) {
+            betSlipCountByNum[rawNum] = { num: rawNum, count: 0 };
+          }
+          betSlipCountByNum[rawNum].count += item.count;
+        }
       }
 
-      for (const { num, type, count } of Object.values(betSlipCountByKey)) {
-        const validation = checkBetEligibility(agencyId, activeGameSlot, num, count, type, cleanCustName, true);
+      for (const { num, count } of Object.values(betSlipCountByNum)) {
+        const validation = checkBetEligibility(agencyId, activeGameSlot, num, count, '', cleanCustName, true);
         if (!validation.ok) {
           throw new Error(validation.reason || 'Number Overloaded! Not in Booked.');
         }
@@ -1424,6 +1438,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customerService.getLimits().then((lims) => {
         if (lims?.taken3DigitNumbers) {
           setTaken3DigitNumbers((prev) => ({ ...prev, ...lims.taken3DigitNumbers }));
+        }
+        if (lims?.globalNumberCounts) {
+          setGlobalNumberCounts(lims.globalNumberCounts);
         }
       }).catch(() => null);
 
@@ -1767,6 +1784,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (lims.blockedNumbers) setBlockedNumbers(lims.blockedNumbers);
         if (lims.agencyLimits) setAgencyNumberLimits(lims.agencyLimits);
         if (lims.globalLimit) setGlobalLimitRule(lims.globalLimit);
+        if (lims.globalNumberCounts) setGlobalNumberCounts(lims.globalNumberCounts);
       }
 
       if (isAdminLoggedIn) {

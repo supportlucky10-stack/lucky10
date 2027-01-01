@@ -608,6 +608,7 @@ def delete_admin_ticket(ticket_id: str, admin_user: User = Depends(get_current_a
                 "businessDate": b_date,
             },
         )
+        ws_manager.broadcast_sync({"type": "LIMITS_UPDATED"})
         return {"success": True, "message": f"Bill #{ticket_id} deleted successfully"}
     except Exception as exc:
         db.rollback()
@@ -724,6 +725,7 @@ def create_agency_limit(req: AgencyLimitCreate, admin_user: User = Depends(get_c
         existing.agency_name = req.agencyName
         db.commit()
         db.refresh(existing)
+        ws_manager.broadcast_sync({"type": "LIMITS_UPDATED"})
         return {
             "id": existing.id,
             "agencyId": existing.agency_id,

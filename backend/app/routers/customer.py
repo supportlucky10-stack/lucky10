@@ -330,22 +330,32 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
                         return format_ticket(recent_same_ticket)
 
 
-        # ── 1c. AUTHORITATIVE BLOCK & LIMIT ENFORCEMENT (Matches frontend checkBetEligibility) ──
+        # ── 1c. AUTHORITATIVE BLOCK & COMBINED LIMIT ENFORCEMENT ──
+        # Rules:
+        # - DIRECT + BOX counts are combined per number for all limit checks.
+        # - agency_id == "ALL" limits cap the COMBINED total across ALL agencies.
+        # - Specific-agency limits cap that agency's OWN combined total.
+        # - GlobalLimitRule (when enabled) caps the COMBINED total across ALL agencies.
+        # - Every matching rule is enforced simultaneously (no .find() short-circuit).
         norm_slot_for_limits = normalize_slot_name(req.gameSlot)
-
-        def _norm_bet_type(t: Optional[str]) -> str:
-            if not t:
-                return ""
-            up = str(t).strip().upper()
-            if up in ("SUPER", "DIRECT"):
-                return "DIRECT"
-            if up in ("BOX", "SHUFFLE"):
-                return "BOX"
-            return up
 
         def _clean_num_val(n: str) -> str:
             raw = (n or "").strip()
             return raw.split(":", 1)[1].strip() if ":" in raw else raw
+
+        def _limit_rule_matches(rule_num: str, raw_n: str, clean_n: str) -> bool:
+            rn = (rule_num or "").strip()
+            if not rn:
+                return False
+            if ":" in rn:
+                return rn == raw_n
+            return rn == clean_n or rn == raw_n
+
+        def _add_item_counts(target_map: dict, raw_n: str, count_val: float) -> None:
+            clean_n = _clean_num_val(raw_n)
+            target_map[raw_n] = target_map.get(raw_n, 0.0) + count_val
+            if clean_n != raw_n:
+                target_map[clean_n] = target_map.get(clean_n, 0.0) + count_val
 
         blocked_rules = (
             db.query(BlockedNumberRule)
@@ -360,8 +370,7 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
             raw_n = item.number.strip()
             clean_n = _clean_num_val(raw_n)
             for b in blocked_rules:
-                b_num = (b.number or "").strip()
-                if b_num and (b_num == clean_n or b_num == raw_n):
+                if _limit_rule_matches(b.number, raw_n, clean_n):
                     raise HTTPException(
                         status_code=400,
                         detail="Number cant be played — Number Overloaded! Not in Booked.",
@@ -381,11 +390,17 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
             (user.name or "").strip().lower(),
             (user.username or "").strip().lower(),
         } - {""}
-        matching_agency_limits = [
+
+        all_agency_limits = [
+            lim for lim in agency_limits_all if str(lim.agency_id).strip().upper() == "ALL"
+        ]
+        own_agency_limits = [
             lim for lim in agency_limits_all
-            if lim.agency_id == "ALL"
-            or str(lim.agency_id) == user_id_str
-            or (lim.agency_name or "").strip().lower() in user_names_lower
+            if str(lim.agency_id).strip().upper() != "ALL"
+            and (
+                str(lim.agency_id) == user_id_str
+                or (lim.agency_name or "").strip().lower() in user_names_lower
+            )
         ]
 
         global_limit_rule = db.query(GlobalLimitRule).first()
@@ -399,59 +414,74 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
             )
         )
 
-        if matching_agency_limits or global_limit_applies:
+        need_global_counts = bool(all_agency_limits or global_limit_applies)
+        need_own_counts = bool(own_agency_limits)
+
+        if need_global_counts or need_own_counts:
             start_utc, end_utc = get_ist_day_utc_bounds(business_date)
-            existing_day_tickets = (
+            slot_tickets_query = (
                 db.query(Ticket)
                 .options(selectinload(Ticket.items))
                 .filter(
-                    Ticket.user_id == user.id,
                     Ticket.placed_at >= start_utc,
                     Ticket.placed_at < end_utc,
                     (Ticket.game_slot == req.gameSlot) | (Ticket.game_slot == norm_slot_for_limits),
                 )
-                .all()
             )
-            counts_map = {}
+            # Only fetch all agencies when an ALL-agency or global limit is active
+            if not need_global_counts:
+                slot_tickets_query = slot_tickets_query.filter(Ticket.user_id == user.id)
+
+            existing_day_tickets = slot_tickets_query.all()
+            own_counts_map: dict = {}
+            global_counts_map: dict = {}
             for dt_tkt in existing_day_tickets:
+                is_own = str(dt_tkt.user_id) == user_id_str
                 for it in (dt_tkt.items or []):
                     it_raw = (it.number or "").strip()
-                    it_clean = _clean_num_val(it_raw)
-                    it_type = _norm_bet_type(it.type)
+                    if not it_raw:
+                        continue
                     c = float(it.count or 1.0)
-                    k1 = (it_raw, it_type)
-                    counts_map[k1] = counts_map.get(k1, 0.0) + c
-                    if it_clean != it_raw:
-                        k2 = (it_clean, it_type)
-                        counts_map[k2] = counts_map.get(k2, 0.0) + c
+                    if need_global_counts:
+                        _add_item_counts(global_counts_map, it_raw, c)
+                    if is_own and need_own_counts:
+                        _add_item_counts(own_counts_map, it_raw, c)
 
-            pending_counts = {}
+            pending_counts_map: dict = {}
             for item in req.items:
                 raw_n = item.number.strip()
                 clean_n = _clean_num_val(raw_n)
-                item_type_norm = _norm_bet_type(item.type)
                 req_cnt = float(item.count)
-                key_raw = (raw_n, item_type_norm)
-                already = counts_map.get(key_raw, counts_map.get((clean_n, item_type_norm), 0.0))
-                staged = pending_counts.get(key_raw, 0.0)
-                total_after = already + staged + req_cnt
+                _add_item_counts(pending_counts_map, raw_n, req_cnt)
 
-                for lim in matching_agency_limits:
-                    l_num = (lim.number or "").strip()
-                    if l_num and (l_num == clean_n or l_num == raw_n):
-                        if total_after > float(lim.max_count):
+                for lim in own_agency_limits:
+                    if _limit_rule_matches(lim.number, raw_n, clean_n):
+                        lookup_key = (lim.number or "").strip()
+                        own_total = own_counts_map.get(lookup_key, 0.0) + pending_counts_map.get(lookup_key, 0.0)
+                        if own_total > float(lim.max_count):
                             raise HTTPException(
                                 status_code=400,
                                 detail="Number Overloaded! Not in Booked.",
                             )
 
-                if global_limit_applies and total_after > float(global_limit_rule.default_max_count):
-                    raise HTTPException(
-                        status_code=400,
-                        detail="Number Overloaded! Not in Booked.",
-                    )
+                for lim in all_agency_limits:
+                    if _limit_rule_matches(lim.number, raw_n, clean_n):
+                        lookup_key = (lim.number or "").strip()
+                        all_total = global_counts_map.get(lookup_key, 0.0) + pending_counts_map.get(lookup_key, 0.0)
+                        if all_total > float(lim.max_count):
+                            raise HTTPException(
+                                status_code=400,
+                                detail="Number Overloaded! Not in Booked.",
+                            )
 
-                pending_counts[key_raw] = staged + req_cnt
+                if global_limit_applies:
+                    global_key = clean_n if clean_n else raw_n
+                    global_total = global_counts_map.get(global_key, 0.0) + pending_counts_map.get(global_key, 0.0)
+                    if global_total > float(global_limit_rule.default_max_count):
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Number Overloaded! Not in Booked.",
+                        )
 
         # Authoritative calculation of financial values
 
@@ -555,6 +585,8 @@ def place_ticket(req: TicketCreateSchema, current_user: User = Depends(require_c
                         "userId": str(current_user.id),
                     },
                 )
+                if need_global_counts:
+                    ws_manager.broadcast_sync({"type": "LIMITS_UPDATED"})
                 return formatted
             except Exception as exc:
                 db.rollback()
@@ -669,6 +701,7 @@ def delete_user_ticket(ticket_id: str, current_user: User = Depends(get_current_
                 "businessDate": b_date,
             },
         )
+        ws_manager.broadcast_sync({"type": "LIMITS_UPDATED"})
         return {"success": True, "message": f"Bill #{ticket_id} deleted successfully"}
     except Exception as exc:
         db.rollback()
@@ -728,11 +761,57 @@ def get_customer_limits(
     db: Session = Depends(get_db),
 ):
     blocked_rules = db.query(BlockedNumberRule).order_by(BlockedNumberRule.id.asc()).all()
-    agency_limits = db.query(AgencyNumberLimit).order_by(AgencyNumberLimit.id.asc()).all()
+    all_agency_limits_db = db.query(AgencyNumberLimit).order_by(AgencyNumberLimit.id.asc()).all()
     global_limit = db.query(GlobalLimitRule).first()
+
+    # Compute anonymous combined counts per (normalized_slot, number) when any ALL-agency
+    # or global limit is active (exposes only integer totals — zero agency/ticket details).
+    global_number_counts: dict = {}
+    has_all_agency_rules = any(
+        str(l.agency_id).strip().upper() == "ALL" for l in all_agency_limits_db
+    )
+    has_global_rule = bool(global_limit and global_limit.is_enabled)
+    if has_all_agency_rules or has_global_rule:
+        all_rule_numbers_by_slot: dict = {}
+        if has_all_agency_rules:
+            for l in all_agency_limits_db:
+                if str(l.agency_id).strip().upper() != "ALL":
+                    continue
+                slot_key = "ALL" if l.game_slot == "ALL" else normalize_slot_name(l.game_slot)
+                all_rule_numbers_by_slot.setdefault(slot_key, set()).add((l.number or "").strip())
+
+        today_str = get_business_date()
+        start_utc, end_utc = get_ist_day_utc_bounds(today_str)
+        day_tickets = (
+            db.query(Ticket)
+            .options(selectinload(Ticket.items))
+            .filter(Ticket.placed_at >= start_utc, Ticket.placed_at < end_utc)
+            .all()
+        )
+        for dt_tkt in day_tickets:
+            ns = normalize_slot_name(dt_tkt.game_slot)
+            include_all_for_slot = has_global_rule and (
+                global_limit.game_slot == "ALL"
+                or normalize_slot_name(global_limit.game_slot) == ns
+            )
+            tracked_nums = all_rule_numbers_by_slot.get("ALL", set()) | all_rule_numbers_by_slot.get(ns, set())
+            if not include_all_for_slot and not tracked_nums:
+                continue
+            slot_map = global_number_counts.setdefault(ns, {})
+            for it in (dt_tkt.items or []):
+                it_raw = (it.number or "").strip()
+                if not it_raw:
+                    continue
+                it_clean = it_raw.split(":", 1)[1].strip() if ":" in it_raw else it_raw
+                c = float(it.count or 1.0)
+                if include_all_for_slot or it_raw in tracked_nums:
+                    slot_map[it_raw] = slot_map.get(it_raw, 0.0) + c
+                if it_clean != it_raw and (include_all_for_slot or it_clean in tracked_nums):
+                    slot_map[it_clean] = slot_map.get(it_clean, 0.0) + c
 
     # Admins see all agency limits; customers only see global ('ALL') and their own limits
     user_role = getattr(current_user.role, "value", str(current_user.role)).upper()
+    agency_limits = all_agency_limits_db
     if user_role != UserRole.ADMIN.value:
         uid_str = str(current_user.id)
         u_names = {
@@ -740,8 +819,8 @@ def get_customer_limits(
             (current_user.username or "").strip().lower(),
         } - {""}
         agency_limits = [
-            l for l in agency_limits
-            if l.agency_id == "ALL"
+            l for l in all_agency_limits_db
+            if str(l.agency_id).strip().upper() == "ALL"
             or str(l.agency_id) == uid_str
             or (l.agency_name or "").strip().lower() in u_names
         ]
@@ -772,6 +851,7 @@ def get_customer_limits(
             "isEnabled": global_limit.is_enabled if global_limit else False,
             "gameSlot": global_limit.game_slot if global_limit else "ALL",
         } if global_limit else None,
+        "globalNumberCounts": global_number_counts,
         "maintenance": {
             "isEnabled": False,
             "message": "",

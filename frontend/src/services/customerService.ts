@@ -54,6 +54,7 @@ export const customerService = {
     blockedNumbers: any[];
     agencyLimits: any[];
     globalLimit: any | null;
+    globalNumberCounts?: Record<string, Record<string, number>>;
     maintenance?: { isEnabled: boolean; message: string };
     taken3DigitNumbers?: Record<string, string[]>;
   }> {
